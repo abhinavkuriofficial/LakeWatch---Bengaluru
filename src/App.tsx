@@ -96,7 +96,7 @@ export default function App() {
           <div className="absolute inset-0 grid place-items-center bg-ink-900" role="status">
             <div className="flex flex-col items-center gap-3 text-sm text-teal-50/75">
               <span className="h-10 w-10 animate-spin rounded-full border-2 border-teal-300/25 border-t-accent" />
-              Loading Bengaluru&apos;s lakesâ€¦
+              Loading Bengaluru&apos;s lakes…
             </div>
           </div>
         )}
@@ -108,7 +108,7 @@ export default function App() {
             </div>
             {anySample && (
               <span className="relative z-0 w-fit rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-[11px] font-medium text-amber-100 backdrop-blur">
-                Sample data Â· lake numbers are placeholders
+                Sample data · lake numbers are placeholders
               </span>
             )}
           </div>
