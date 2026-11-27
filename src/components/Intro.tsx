@@ -335,6 +335,17 @@ export function Intro({ map, animated, onEnter }: Props) {
             >
               Enter LakeWatch
             </button>
+            {!animated && (
+              <a
+                href="/?intro=play"
+                className="text-sm text-teal-50/80 underline decoration-dotted underline-offset-4 hover:text-white"
+              >
+                ▶ Watch the intro animation
+                <span className="block text-[11px] text-teal-50/55 no-underline">
+                  Skipped because your device is set to reduce motion
+                </span>
+              </a>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

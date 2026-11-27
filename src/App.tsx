@@ -21,6 +21,8 @@ function initialIntro(): IntroMode {
   const params = new URLSearchParams(window.location.search)
   // Coming from the Lakes page straight to one lake: skip the intro.
   if (params.has('lake')) return 'off'
+  // ?intro=play: the person asked to watch it, even if their device prefers less motion.
+  if (params.get('intro') === 'play') return 'full'
   const forced = params.has('intro')
   let seen = false
   try {
