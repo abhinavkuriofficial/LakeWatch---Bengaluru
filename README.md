@@ -61,12 +61,14 @@ src/
 | Lake positions | Approximate centre points | OpenStreetMap lake polygons |
 | City outline | Hand-drawn approximate BBMP outline | Official BBMP boundary |
 | Lake shapes | Circles sized from sample area | OpenStreetMap polygons |
-| Basemap | Sentinel-2 cloudless 2021 by EOX + OSM labels (CARTO) | Our own pre-rendered Sentinel-2 tiles + NDVI overlay |
+| Basemap | Sentinel-2 cloudless 2021 by EOX, Esri imagery when zoomed in, OSM roads and labels (OpenFreeMap) | Our own pre-rendered Sentinel-2 tiles + NDVI overlay |
+| Before/after images | EOX Sentinel-2 cloudless 2019 and 2025 | Our own pipeline crops |
 
 ## Data sources and credits
 
-- Satellite imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2021), <https://s2maps.eu>
-- Map labels: Â© OpenStreetMap contributors, Â© CARTO
-- Weather (stage 3): Open-Meteo
-- Photos (stage 3): Wikimedia Commons
+- Satellite imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data), <https://s2maps.eu>
+- Close-up imagery: Esri, Maxar, Earthstar Geographics (check the licence and get a free ArcGIS key before a public launch)
+- Roads and labels: © OpenStreetMap contributors, served by OpenFreeMap
+- Weather: Open-Meteo (cached 30 minutes per lake)
+- Photos: Wikimedia Commons (author and licence shown on every photo)
 
