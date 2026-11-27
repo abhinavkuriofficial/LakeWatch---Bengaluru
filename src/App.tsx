@@ -4,7 +4,7 @@ import { TopBar } from './components/TopBar'
 import { MapView } from './components/MapView'
 import { SearchBox } from './components/SearchBox'
 import { Legend } from './components/Legend'
-import { LakePreview } from './components/LakePreview'
+import { LakePanel } from './components/panel/LakePanel'
 import { LAKES } from './data/lakes'
 import type { Lake } from './types'
 
@@ -41,8 +41,10 @@ export default function App() {
   }, [])
 
   const panelOpen = !!selected
-  const rightInset = panelOpen && !isMobile ? 392 : 0
-  const bottomInset = panelOpen && isMobile ? 280 : 0
+  // Keep in step with the panel width in LakePanel: clamp(360px, 38vw, 540px) plus its 12px gap.
+  const panelWidth = Math.min(Math.max(360, window.innerWidth * 0.38), 540) + 12
+  const rightInset = panelOpen && !isMobile ? panelWidth : 0
+  const bottomInset = panelOpen && isMobile ? Math.round(window.innerHeight * 0.55) : 0
 
   return (
     <div className="flex h-full flex-col bg-ink-950">
@@ -72,7 +74,15 @@ export default function App() {
         </div>
 
         <AnimatePresence>
-          {selected && <LakePreview lake={selected} isMobile={isMobile} onClose={() => setSelectedId(null)} />}
+          {selected && (
+            <LakePanel
+              key={selected.id}
+              lake={selected}
+              isMobile={isMobile}
+              onClose={() => setSelectedId(null)}
+              onReport={() => setNotice('Please log in to report. Login and photo upload arrive in the next stage.')}
+            />
+          )}
         </AnimatePresence>
 
         <AnimatePresence>
@@ -82,7 +92,8 @@ export default function App() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
-              className="glass absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full px-4 py-2 text-sm"
+              style={{ marginLeft: -rightInset / 2 }}
+              className="glass absolute bottom-6 left-1/2 z-30 max-w-[90%] -translate-x-1/2 rounded-full px-4 py-2 text-center text-sm"
             >
               {notice}
             </motion.div>

@@ -94,7 +94,7 @@ export const LAKES: Lake[] = [
     condition: 'Fair',
     water_colour: 'Greenish Blue',
     algae_level: 'Moderate',
-    turbidity: 'Clear',
+    turbidity: 'Moderate',
     updated_at: SAMPLE_DATE,
     area_history: hist([34.9, 35.6, 36.2, 36.0, 35.7, 36.1, 36.8]),
     is_sample: true,
@@ -124,7 +124,7 @@ export const LAKES: Lake[] = [
     algae_level: 'Moderate',
     turbidity: 'Moderate',
     updated_at: SAMPLE_DATE,
-    area_history: hist([43.0, 42.6, 42.9, 42.1, 41.5, 41.2, 41.7]),
+    area_history: hist([42.5, 42.6, 42.9, 42.1, 41.5, 41.2, 41.7]),
     is_sample: true,
   },
   {
@@ -180,7 +180,7 @@ export const LAKES: Lake[] = [
     algae_level: 'Moderate',
     turbidity: 'Moderate',
     updated_at: SAMPLE_DATE,
-    area_history: hist([55.9, 55.1, 54.6, 54.0, 53.2, 52.8, 52.6]),
+    area_history: hist([53.9, 53.6, 53.4, 53.0, 52.7, 52.5, 52.6]),
     is_sample: true,
   },
 ]

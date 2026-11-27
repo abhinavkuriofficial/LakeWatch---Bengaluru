@@ -1,8 +1,8 @@
-# LakeWatch Bengaluru
+﻿# LakeWatch Bengaluru
 
 Bengaluru's lakes, seen from space. A friendly public map that shows how each lake is doing.
 
-> **Status: Stage 2 of 6 (map, pins and search).** All lake numbers are **sample data**, not satellite measurements yet.
+> **Status: Stage 3 of 6 (lake panel).** All lake numbers are **sample data**, not satellite measurements yet.
 
 ## Build stages
 
@@ -10,8 +10,8 @@ Bengaluru's lakes, seen from space. A friendly public map that shows how each la
 |---|-------|--------|
 | 1 | Project scaffold (React, Vite, TypeScript, Tailwind, Framer Motion) | Done |
 | 2 | Map, condition pins, legend, map controls, lake search | Done |
-| 3 | Lake panel with seed data (photos, weather, water area chart, quality, before/after) | Next |
-| 4 | Login, sign up, photo reports, moderation, `/admin` (Supabase) | Later |
+| 3 | Lake panel with seed data (photos, weather, water area chart, quality, before/after) | Done |
+| 4 | Login, sign up, photo reports, moderation, `/admin` (Supabase) | Next |
 | 5 | Intro sequence (globe to Bengaluru) | Later |
 | 6 | Real satellite pipeline (Google Earth Engine) | Later |
 
@@ -66,6 +66,7 @@ src/
 ## Data sources and credits
 
 - Satellite imagery: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2021), <https://s2maps.eu>
-- Map labels: © OpenStreetMap contributors, © CARTO
+- Map labels: Â© OpenStreetMap contributors, Â© CARTO
 - Weather (stage 3): Open-Meteo
 - Photos (stage 3): Wikimedia Commons
+
