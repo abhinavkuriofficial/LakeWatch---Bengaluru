@@ -27,7 +27,6 @@ interface Props {
   onEnter: () => void
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 function flyAndWait(map: MlMap, options: maplibregl.FlyToOptions) {
   // Stop any earlier camera move first, so its 'moveend' can't be mistaken for this flight's end.
@@ -122,7 +121,7 @@ export function cleanUpIntro(map: MlMap) {
   document.querySelectorAll('.lake-pin.intro-reveal').forEach((el) => el.classList.remove('intro-reveal'))
 }
 
-function Clouds({ parted }: { parted: boolean }) {
+function Clouds({ parted, fast }: { parted: boolean; fast: boolean }) {
   // Two banks of procedural clouds that overlap in the middle with soft, feathered edges.
   const half = (side: 'left' | 'right') => (
     <motion.div
@@ -135,7 +134,7 @@ function Clouds({ parted }: { parted: boolean }) {
       }}
       initial={false}
       animate={{ x: parted ? (side === 'left' ? '-110%' : '110%') : '0%', opacity: parted ? 0.4 : 1 }}
-      transition={{ duration: 2.6, ease: [0.65, 0, 0.35, 1] }}
+      transition={{ duration: fast ? 0.6 : 1.6, ease: [0.65, 0, 0.35, 1] }}
     >
       <svg className="h-full w-full" preserveAspectRatio="none">
         <defs>
@@ -167,24 +166,63 @@ export function Intro({ map, animated, onEnter }: Props) {
   const [phase, setPhase] = useState<Phase>(animated ? 'clouds' : 'ready')
   const cancelled = useRef(false)
   const started = useRef(false)
+  const pace = useRef(1)
+  const [fast, setFast] = useState(false)
+
+  // Scroll, swipe, or press Space / arrow down to fast-forward the intro.
+  useEffect(() => {
+    if (!animated) return
+    const fastForward = () => {
+      if (pace.current !== 1) return
+      pace.current = 0.25
+      setFast(true)
+      // End the current camera move where it is; the next one starts from there, much quicker.
+      if (map?.isMoving()) map.stop()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'PageDown') fastForward()
+    }
+    window.addEventListener('wheel', fastForward, { passive: true })
+    window.addEventListener('touchmove', fastForward, { passive: true })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('wheel', fastForward)
+      window.removeEventListener('touchmove', fastForward)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [animated, map])
 
   // Run the timeline once the map exists.
   useEffect(() => {
     if (!animated || !map || started.current) return
     started.current = true
     const stop = () => cancelled.current
+    // Durations shrink when the person fast-forwards (pace 1 = normal, 0.25 = 4x faster).
+    const ms = (n: number) => n * pace.current
+    // A pause that ends early if the person fast-forwards part-way through it.
+    const wait = (n: number) =>
+      new Promise<void>((resolve) => {
+        let left = n
+        const tick = () => {
+          left -= 50 / pace.current
+          if (left <= 0 || cancelled.current) resolve()
+          else setTimeout(tick, 50)
+        }
+        setTimeout(tick, 50)
+      })
     let target: maplibregl.Marker | null = null
 
     ;(async () => {
+      // Timings are kept short (about 10 s) and shrink further when the person scrolls (see fastForward).
       // 1. Let the globe load under the clouds.
-      await Promise.race([new Promise((r) => map.once('idle', r)), sleep(4000)])
-      await sleep(600)
+      await Promise.race([new Promise((r) => map.once('idle', r)), wait(2500)])
+      await wait(200)
       if (stop()) return
 
-      // 2. Clouds part, title appears; the globe turns slowly.
+      // 2. Clouds part, title appears; the globe turns a little.
       setPhase('title')
-      map.easeTo({ center: [78.5, 17], zoom: 2.1, duration: 3200 })
-      await sleep(3400)
+      map.easeTo({ center: [78.5, 17], zoom: 2.1, duration: ms(1800) })
+      await wait(1900)
       if (stop()) return
 
       // 3a. Globe -> south India; the India border glows.
@@ -192,33 +230,32 @@ export function Intro({ map, animated, onEnter }: Props) {
       addIndiaOutline(map)
       // Wait one frame so the fade-in transition has a starting point.
       requestAnimationFrame(() => setIndiaOpacity(map, 0.8, 1))
-      await flyAndWait(map, { center: [78.2, 14.2], zoom: 4.4, pitch: 20, duration: 3600, curve: 1.6 })
+      await flyAndWait(map, { center: [78.2, 14.2], zoom: 4.4, pitch: 20, duration: ms(2200), curve: 1.6 })
       if (stop()) return
 
       // 3b. Pulsing target on Bengaluru, then the final zoom in.
       const el = document.createElement('div')
       el.className = 'intro-target'
       target = new maplibregl.Marker({ element: el }).setLngLat(CITY_CENTRE).addTo(map)
-      await sleep(900)
+      await wait(400)
       if (stop()) return
       setIndiaOpacity(map, 0, 0)
       const camera = map.cameraForBounds(CITY_VIEW_BOUNDS, { padding: 60 })
-      await flyAndWait(map, { center: camera?.center ?? CITY_CENTRE, zoom: camera?.zoom ?? 10.5, pitch: 0, duration: 4200, curve: 1.8 })
+      await flyAndWait(map, { center: camera?.center ?? CITY_CENTRE, zoom: camera?.zoom ?? 10.5, pitch: 0, duration: ms(2600), curve: 1.8 })
       target.remove()
       target = null
       if (stop()) return
 
       // 4. The city outline draws itself while 5 lake pins drop in.
       setPhase('drawing')
-      const drawing = drawCityOutline(map, 2600, stop)
+      const drawing = drawCityOutline(map, ms(1500), stop)
       for (const id of INTRO_LAKES) {
-        await sleep(380)
+        await wait(200)
         if (stop()) return
         document.querySelector(`.lake-pin[data-lake="${id}"]`)?.classList.add('intro-reveal')
       }
       await drawing
       if (stop()) return
-
       // 5. Welcome card.
       setPhase('ready')
     })()
@@ -258,14 +295,14 @@ export function Intro({ map, animated, onEnter }: Props) {
       {/* Darken the edges like a lens, so text stays readable over the imagery */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(2,6,10,.65)_100%)]" />
 
-      {animated && <Clouds parted={phase !== 'clouds'} />}
+      {animated && <Clouds parted={phase !== 'clouds'} fast={fast} />}
 
       <AnimatePresence>
         {phase === 'title' && (
           <motion.h1
             key="title"
             initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 1.2, delay: 0.6 } }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.8, delay: 0.3 } }}
             exit={{ opacity: 0, y: -10, transition: { duration: 0.8 } }}
             className="absolute inset-x-0 top-[16%] px-6 text-center font-display text-3xl font-bold text-white [text-shadow:0_4px_24px_rgba(0,0,0,.7)] sm:text-5xl"
           >
@@ -301,6 +338,31 @@ export function Intro({ map, animated, onEnter }: Props) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {phase !== 'ready' && (
+        <p
+          aria-live="polite"
+          className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center px-6 text-sm text-white/80 [text-shadow:0_2px_8px_rgba(0,0,0,.8)]"
+        >
+          <span className="flex items-center gap-2 rounded-full bg-black/35 px-4 py-1.5 backdrop-blur">
+            <motion.svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              animate={fast ? { x: [0, 4, 0] } : { y: [0, 4, 0] }}
+              transition={{ duration: fast ? 0.5 : 1.4, repeat: Infinity }}
+            >
+              {fast ? (
+                <path d="M4 6l7 6-7 6zM13 6l7 6-7 6z" fill="currentColor" />
+              ) : (
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              )}
+            </motion.svg>
+            {fast ? 'Fast-forwarding…' : 'Scroll or swipe to speed up'}
+          </span>
+        </p>
+      )}
 
       {phase !== 'ready' && (
         <button
