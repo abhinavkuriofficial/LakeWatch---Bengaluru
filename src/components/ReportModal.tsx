@@ -77,7 +77,7 @@ export function ReportModal({ lake, onClose }: Props) {
 
         <label className="block cursor-pointer">
           <span className="mb-1 block text-xs text-teal-50/70">Photo</span>
-          <div className="relative grid aspect-[16/10] place-items-center overflow-hidden rounded-xl border border-dashed border-teal-200/30 bg-ink-950/50 text-sm text-teal-50/60 hover:border-accent">
+          <div className="relative grid aspect-[16/9] max-h-[34vh] w-full place-items-center overflow-hidden rounded-xl border border-dashed border-teal-200/30 bg-ink-950/50 text-sm text-teal-50/60 hover:border-accent">
             {preview ? (
               <img src={preview} alt="Your chosen photo" className="absolute inset-0 h-full w-full object-cover" />
             ) : (

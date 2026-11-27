@@ -96,7 +96,7 @@ export function ModerationQueue() {
               {r.photo_path && urls[r.photo_path] ? (
                 <img src={urls[r.photo_path]} alt={`Report photo for ${r.lakes?.name ?? r.lake_id}`} className="aspect-[16/10] w-full object-cover" />
               ) : (
-                <div className="grid aspect-[16/10] place-items-center bg-ink-950/60 text-xs text-teal-50/50">No photo</div>
+                <div className="grid h-14 place-items-center bg-ink-950/60 text-xs text-teal-50/50">Note only, no photo</div>
               )}
               <div className="p-4">
                 <div className="flex items-baseline justify-between gap-2">
