@@ -8,10 +8,17 @@ export function yearOnYear(lake: Lake) {
   return { pct: ((last.area_ha - prev.area_ha) / prev.area_ha) * 100, last, prev }
 }
 
-/** Change in water area across the whole record (first year to latest), in percent. */
+/**
+ * Change in water area across the record, in percent: the average of the last two years
+ * versus the first two (so one weedy or cloudy year doesn't swing the rating).
+ * Same rule as pipeline/common.py.
+ */
 export function longTrend(lake: Lake) {
-  const h = lake.area_history
-  return ((h[h.length - 1].area_ha - h[0].area_ha) / h[0].area_ha) * 100
+  const a = lake.area_history.map((h) => h.area_ha)
+  const start = (a[0] + a[1]) / 2
+  const end = (a[a.length - 1] + a[a.length - 2]) / 2
+  if (!start) return end === 0 ? 0 : 100
+  return ((end - start) / start) * 100
 }
 
 /*

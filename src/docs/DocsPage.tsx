@@ -58,12 +58,12 @@ export default function DocsPage() {
               <tr>
                 <td className={td}>Algae level</td>
                 <td className={td}>How much green algae is in the water. A lot usually means sewage or fertiliser.</td>
-                <td className={td}>NDCI (chlorophyll index): below 0 = Low, 0 to 0.1 = Moderate, above 0.1 = High.</td>
+                <td className={td}>NDCI (chlorophyll index): below 0.15 = Low, 0.15 to 0.35 = Moderate, above 0.35 = High.</td>
               </tr>
               <tr>
                 <td className={td}>Turbidity</td>
                 <td className={td}>How cloudy or muddy the water looks.</td>
-                <td className={td}>NDTI (turbidity index): below −0.15 = Clear, −0.15 to 0 = Moderate, above 0 = Murky.</td>
+                <td className={td}>NDTI (turbidity index): below −0.30 = Clear, −0.30 to −0.22 = Moderate, above −0.22 = Murky.</td>
               </tr>
               <tr>
                 <td className={td}>Water colour</td>
@@ -90,6 +90,11 @@ export default function DocsPage() {
             </tbody>
           </table>
           <p className="text-xs text-teal-50/60">
+            The algae and turbidity cut-offs are tuned to the range seen across Bengaluru&apos;s lakes, which are all
+            nutrient-rich; textbook cut-offs would put every lake in the same group. They will be refined as more data
+            and field reports come in.
+          </p>
+          <p className="text-xs text-teal-50/60">
             Lakes almost fully covered by weeds (such as water hyacinth) show very little open water from space. When that
             happens, algae is set to High and turbidity to Murky.
           </p>
@@ -108,7 +113,10 @@ export default function DocsPage() {
             </thead>
             <tbody>
               <tr>
-                <td className={td}>Water area since 2019</td>
+                <td className={td}>
+                  Water area trend
+                  <span className="block text-xs text-teal-50/55">average of the last 2 years vs the first 2</span>
+                </td>
                 <td className={td}>Steady or growing</td>
                 <td className={td}>Shrunk up to 3%</td>
                 <td className={td}>Shrunk more than 3%</td>

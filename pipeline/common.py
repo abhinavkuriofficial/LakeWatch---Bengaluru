@@ -27,13 +27,22 @@ def need(key, hint):
 
 # ---------------------------------------------------------------------------
 # CONDITION RULE (same as src/lib/condition.ts and the /docs page)
-#   Water area since 2019 : growing or steady = 0, shrinking 0-3% = 1, more than 3% = 2
+#   Water area trend      : growing or steady = 0, shrinking 0-3% = 1, more than 3% = 2
+#                           (average of the last two years vs the first two years,
+#                            so one weedy or cloudy year doesn't swing the rating)
 #   Algae level           : Low = 0, Moderate = 1, High = 2
 #   Turbidity             : Clear = 0, Moderate = 1, Murky = 2
 #   0-1 points = Good,  2-3 = Fair,  4+ = Poor
 # ---------------------------------------------------------------------------
-def rate_condition(first_area, latest_area, algae, turbidity):
-    trend = (latest_area - first_area) / first_area * 100 if first_area else 0
+def area_trend(areas):
+    """Percent change: mean of the last two years vs mean of the first two."""
+    start = sum(areas[:2]) / 2
+    end = sum(areas[-2:]) / 2
+    return (end - start) / start * 100 if start else (0 if end == 0 else 100)
+
+
+def rate_condition(areas, algae, turbidity):
+    trend = area_trend(areas)
     points = (0 if trend >= 0 else 1 if trend >= -3 else 2)
     points += {"Low": 0, "Moderate": 1, "High": 2}[algae]
     points += {"Clear": 0, "Moderate": 1, "Murky": 2}[turbidity]

@@ -75,18 +75,24 @@ def indices(img):
     return img.addBands([mndwi, ndvi, ndci, ndti])
 
 
+# Thresholds tuned to the range seen across Bengaluru's lakes (all nutrient-rich), first version.
+# Textbook cut-offs put every lake in the same class, which tells people nothing.
+ALGAE_CUTS = (0.15, 0.35)  # NDCI: below = Low, between = Moderate, above = High
+TURBIDITY_CUTS = (-0.30, -0.22)  # NDTI: below = Clear, between = Moderate, above = Murky
+
+
 def classify_algae(ndci):
-    return "Low" if ndci < 0.0 else "Moderate" if ndci < 0.1 else "High"
+    return "Low" if ndci < ALGAE_CUTS[0] else "Moderate" if ndci < ALGAE_CUTS[1] else "High"
 
 
 def classify_turbidity(ndti):
-    return "Clear" if ndti < -0.15 else "Moderate" if ndti < 0.0 else "Murky"
+    return "Clear" if ndti < TURBIDITY_CUTS[0] else "Moderate" if ndti < TURBIDITY_CUTS[1] else "Murky"
 
 
 def classify_colour(b2, b3, b5, ndci, ndti):
-    if ndci >= 0.15 or b5 > b3:
-        return "Olive/Brown" if ndti > 0.0 else "Green"
-    if b3 > b2:
+    if ndci >= ALGAE_CUTS[1]:
+        return "Olive/Brown" if ndti >= TURBIDITY_CUTS[1] else "Green"
+    if ndci >= ALGAE_CUTS[0] or b3 > b2:
         return "Greenish Blue"
     return "Blue"
 
@@ -194,7 +200,7 @@ def main():
                 "algae_level": algae,
                 "turbidity": turbidity,
                 "water_colour": colour,
-                "condition": rate_condition(first, last, algae, turbidity),
+                "condition": rate_condition([h[y] for y in YEARS], algae, turbidity),
                 "indices": {k: qp.get(f"{k}_mean") for k in ("NDCI", "NDTI")},
                 "note": note,
                 "crops": crops.get(l["id"], {}),
