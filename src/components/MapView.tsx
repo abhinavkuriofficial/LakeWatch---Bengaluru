@@ -107,11 +107,25 @@ const STYLE: StyleSpecification = {
   },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#0b1f1a' } },
+    // Fast base layer from Esri's global CDN: the globe appears quickly, and at city zoom it fills in
+    // underneath while the slower Sentinel-2 composite (drawn on top) is still loading.
+    {
+      id: 'globe-imagery',
+      type: 'raster',
+      source: 'sharp',
+      paint: { 'raster-fade-duration': 0, 'raster-brightness-max': 0.92 },
+    },
     {
       id: 'satellite',
       type: 'raster',
       source: 'satellite',
-      paint: { 'raster-saturation': 0.15, 'raster-contrast': 0.08, 'raster-brightness-max': 0.92 },
+      minzoom: 6,
+      paint: {
+        'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6.5, 0, 7.5, 1],
+        'raster-saturation': 0.15,
+        'raster-contrast': 0.08,
+        'raster-brightness-max': 0.92,
+      },
     },
     {
       id: 'sharp',
@@ -188,6 +202,8 @@ export function MapView({
   const onNdviInfoRef = useRef(onNdviInfo)
   onNdviInfoRef.current = onNdviInfo
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const lakesRef = useRef(lakes)
+  const markers = useRef(new Map<string, maplibregl.Marker>())
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
   const containerRef = useRef<HTMLDivElement>(null)
@@ -252,7 +268,7 @@ export function MapView({
         paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-opacity': 0.95 },
       })
 
-      map.addSource('lakes', { type: 'geojson', data: lakeShapes(lakes), promoteId: 'id' })
+      map.addSource('lakes', { type: 'geojson', data: lakeShapes(lakesRef.current), promoteId: 'id' })
       map.addLayer({
         id: 'lake-fill',
         type: 'fill',
@@ -273,7 +289,7 @@ export function MapView({
       })
       map.on('click', 'lake-fill', (e) => {
         const id = e.features?.[0]?.properties?.id
-        const lake = lakes.find((l) => l.id === id)
+        const lake = lakesRef.current.find((l) => l.id === id)
         if (lake) onSelectRef.current(lake)
       })
       map.on('mouseenter', 'lake-fill', () => (map.getCanvas().style.cursor = 'pointer'))
@@ -294,30 +310,46 @@ export function MapView({
     cityLabel.innerHTML = '<span>Bengaluru</span>'
     new maplibregl.Marker({ element: cityLabel }).setLngLat([77.555, 12.975]).addTo(map)
 
-    // One teardrop pin per lake, coloured by condition.
-    for (const lake of lakes) {
-      const el = document.createElement('button')
-      el.type = 'button'
-      el.className = 'lake-pin'
-      el.dataset.lake = lake.id
-      el.style.color = CONDITION_COLOUR[lake.condition]
-      el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}`)
-      el.innerHTML = `${pinSvg(CONDITION_COLOUR[lake.condition])}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
-      el.addEventListener('click', (e) => {
-        e.stopPropagation()
-        onSelectRef.current(lake)
-      })
-      pinEls.current.set(lake.id, el)
-      new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lake.centroid).addTo(map)
-    }
-
     return () => {
       pinEls.current.clear()
+      markers.current.clear()
       map.remove()
       mapRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // One teardrop pin per lake, coloured by condition. Re-drawn when the lake data changes
+  // (the map starts with the built-in list and swaps in the database numbers when they arrive).
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    lakesRef.current = lakes
+    for (const lake of lakes) {
+      const colour = CONDITION_COLOUR[lake.condition]
+      let el = pinEls.current.get(lake.id)
+      if (!el) {
+        el = document.createElement('button')
+        el.type = 'button'
+        el.className = 'lake-pin'
+        el.dataset.lake = lake.id
+        el.addEventListener('click', (e) => {
+          e.stopPropagation()
+          const current = lakesRef.current.find((l) => l.id === lake.id)
+          if (current) onSelectRef.current(current)
+        })
+        pinEls.current.set(lake.id, el)
+        markers.current.set(lake.id, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lake.centroid).addTo(map))
+      } else {
+        markers.current.get(lake.id)?.setLngLat(lake.centroid)
+      }
+      el.style.color = colour
+      el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}`)
+      el.innerHTML = `${pinSvg(colour)}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
+    }
+    const source = map.getSource('lakes') as maplibregl.GeoJSONSource | undefined
+    source?.setData(lakeShapes(lakes))
+  }, [lakes])
 
   // Fly to the selected lake and highlight it.
   useEffect(() => {

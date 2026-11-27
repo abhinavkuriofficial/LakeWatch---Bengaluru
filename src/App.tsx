@@ -7,11 +7,15 @@ import { prefersReducedMotion } from './lib/ui'
 import type { Map as MlMap } from 'maplibre-gl'
 import { SearchBox } from './components/SearchBox'
 import { Legend } from './components/Legend'
-import { LakePanel } from './components/panel/LakePanel'
+import { lazy, Suspense } from 'react'
+// The lake panel (with its chart library) downloads only when someone opens a lake.
+const LakePanel = lazy(() => import('./components/panel/LakePanel').then((m) => ({ default: m.LakePanel })))
 import { ReportModal } from './components/ReportModal'
 import { AuthModal, type AuthMode } from './auth/AuthModal'
 import { useAuth } from './auth/AuthProvider'
 import { loadLakes } from './lib/lakesRepo'
+import { LAKES } from './data/lakes'
+import { withOutlineCentres } from './data/geo'
 import type { Lake } from './types'
 
 type IntroMode = 'full' | 'static' | 'off'
@@ -48,7 +52,8 @@ function useIsMobile() {
 
 export default function App() {
   const { user } = useAuth()
-  const [lakes, setLakes] = useState<Lake[] | null>(null)
+  // During the intro the globe starts right away with the built-in lake list; database numbers swap in when ready.
+  const [lakes, setLakes] = useState<Lake[] | null>(() => (initialIntro() === 'full' ? withOutlineCentres(LAKES) : null))
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [auth, setAuth] = useState<{ mode: AuthMode; reason?: string } | null>(null)
@@ -181,7 +186,9 @@ export default function App() {
 
         <AnimatePresence>
           {selected && (
-            <LakePanel key={selected.id} lake={selected} isMobile={isMobile} onClose={() => setSelectedId(null)} onReport={onReport} />
+            <Suspense key={selected.id} fallback={null}>
+              <LakePanel lake={selected} isMobile={isMobile} onClose={() => setSelectedId(null)} onReport={onReport} />
+            </Suspense>
           )}
         </AnimatePresence>
 
