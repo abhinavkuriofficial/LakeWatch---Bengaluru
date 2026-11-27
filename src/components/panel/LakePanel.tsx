@@ -3,6 +3,8 @@ import type { Lake } from '../../types'
 import { CONDITION_COLOUR, CONDITION_HINT, WATER_SWATCH } from '../../lib/ui'
 import { getLakePhotos, type LakePhoto } from '../../lib/photos'
 import { useAsync } from '../../lib/useAsync'
+import { getCommunityPhotos } from '../../lib/reports'
+import { useAuth } from '../../auth/AuthProvider'
 import { HelpTip } from './common'
 import { PhotoCarousel } from './PhotoCarousel'
 import { WeatherStrip } from './WeatherStrip'
@@ -26,9 +28,23 @@ function LeafIcon() {
 }
 
 export function LakePanel({ lake, isMobile, onClose, onReport }: Props) {
-  const [photos, retryPhotos] = useAsync<LakePhoto[]>(lake.id, (signal) =>
-    getLakePhotos(lake.id, lake.name, lake.centroid, signal),
-  )
+  const { user } = useAuth()
+  const [photos, retryPhotos] = useAsync<LakePhoto[]>(lake.id, async (signal) => {
+    // Wikimedia photos plus approved community photos, interleaved.
+    const [wiki, community] = await Promise.allSettled([
+      getLakePhotos(lake.id, lake.name, lake.centroid, signal),
+      getCommunityPhotos(lake.id),
+    ])
+    const a = wiki.status === 'fulfilled' ? wiki.value : []
+    const b = community.status === 'fulfilled' ? community.value : []
+    if (wiki.status === 'rejected' && b.length === 0) throw wiki.reason
+    const mixed: LakePhoto[] = []
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (a[i]) mixed.push(a[i])
+      if (b[i]) mixed.push(b[i])
+    }
+    return mixed.slice(0, 8)
+  })
   const thumb = photos.status === 'ready' ? photos.data[0]?.thumb : undefined
   const colour = CONDITION_COLOUR[lake.condition]
   const dataDate = new Date(lake.updated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -101,7 +117,7 @@ export function LakePanel({ lake, isMobile, onClose, onReport }: Props) {
         {lake.is_sample && (
           <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs leading-snug text-amber-100">
             <strong>Sample data.</strong> Water area, quality and condition are placeholders until the satellite
-            pipeline runs. Photos and weather are real.
+            pipeline runs. Photos, weather and before/after images are real.
           </p>
         )}
 
@@ -139,7 +155,9 @@ export function LakePanel({ lake, isMobile, onClose, onReport }: Props) {
           </svg>
           Report / Upload Photo
         </button>
-        <p className="mt-1.5 text-center text-[11px] text-teal-50/55">Login needed to report</p>
+        <p className="mt-1.5 text-center text-[11px] text-teal-50/55">
+          {user ? 'Share a photo or note about this lake' : 'Login needed to report'}
+        </p>
       </div>
     </motion.aside>
   )
