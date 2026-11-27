@@ -22,4 +22,8 @@ export interface Lake {
   area_history: { year: number; area_ha: number }[]
   /** true while the numbers are placeholders, not satellite measurements */
   is_sample: boolean
+  /** Lake outline from the database (OpenStreetMap), when available */
+  geom?: import('geojson').MultiPolygon | null
+  /** Cloud-free Sentinel-2 crops made by the pipeline, keyed by year */
+  crops?: Record<string, string>
 }

@@ -1,5 +1,6 @@
-import type { Feature, FeatureCollection, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { Lake } from '../types'
+import outlinesFile from './lake-outlines.json'
 
 /*
  * PLACEHOLDER SHAPES.
@@ -66,15 +67,31 @@ function circlePolygon([lng, lat]: [number, number], areaHa: number, steps = 48)
   return { type: 'Polygon', coordinates: [ring] }
 }
 
-export function lakeShapes(lakes: Lake[]): FeatureCollection<Polygon> {
+/** Real lake outlines from OpenStreetMap (made by pipeline/step1_fetch_osm_lakes.py). */
+const OUTLINES = new Map(
+  (outlinesFile as unknown as FeatureCollection<MultiPolygon, { id: string; centroid: [number, number]; osm_id: string }>).features.map(
+    (f) => [f.properties.id, f],
+  ),
+)
+
+/** Uses the real outline's centre for each pin when we have one. */
+export function withOutlineCentres(lakes: Lake[]): Lake[] {
+  return lakes.map((l) => {
+    const o = OUTLINES.get(l.id)
+    return o ? { ...l, centroid: o.properties.centroid } : l
+  })
+}
+
+export function lakeShapes(lakes: Lake[]): FeatureCollection<Polygon | MultiPolygon> {
   return {
     type: 'FeatureCollection',
     features: lakes.map(
-      (lake): Feature<Polygon> => ({
+      (lake): Feature<Polygon | MultiPolygon> => ({
         type: 'Feature',
         id: lake.id,
         properties: { id: lake.id, name: lake.name },
-        geometry: circlePolygon(lake.centroid, lake.area_ha_latest),
+        // Real outline when available; otherwise a circle of the right size as a stand-in.
+        geometry: lake.geom ?? OUTLINES.get(lake.id)?.geometry ?? circlePolygon(lake.centroid, lake.area_ha_latest),
       }),
     ),
   }

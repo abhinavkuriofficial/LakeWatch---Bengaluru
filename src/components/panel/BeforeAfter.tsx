@@ -52,6 +52,13 @@ function TileImage({ year, lake }: { year: number; lake: Lake }) {
   )
 }
 
+/** Our own pipeline crop (dry-season composite of that year) when available, otherwise EOX yearly tiles. */
+function Picture({ year, lake }: { year: number; lake: Lake }) {
+  const crop = lake.crops?.[String(year)]
+  if (crop) return <img src={crop} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover select-none" />
+  return <TileImage year={year} lake={lake} />
+}
+
 export function BeforeAfter({ lake }: { lake: Lake }) {
   const [split, setSplit] = useState(50)
 
@@ -62,10 +69,10 @@ export function BeforeAfter({ lake }: { lake: Lake }) {
     >
       <div className="relative aspect-[16/10] w-full touch-none overflow-hidden rounded-xl bg-ink-950">
         <div className="absolute inset-0" aria-hidden="true">
-          <TileImage year={BEFORE} lake={lake} />
+          <Picture year={BEFORE} lake={lake} />
         </div>
         <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${split}%)` }} aria-hidden="true">
-          <TileImage year={AFTER} lake={lake} />
+          <Picture year={AFTER} lake={lake} />
         </div>
 
         {/* Handle */}
@@ -92,7 +99,9 @@ export function BeforeAfter({ lake }: { lake: Lake }) {
         />
       </div>
       <p className="mt-2 text-[11px] text-teal-50/55">
-        Sentinel-2 cloudless {BEFORE} and {AFTER} by EOX (contains modified Copernicus Sentinel data).
+        {lake.crops?.[String(AFTER)]
+          ? `Sentinel-2, January to May of ${BEFORE} and ${AFTER}, cloud-free blend (contains modified Copernicus Sentinel data).`
+          : `Sentinel-2 cloudless ${BEFORE} and ${AFTER} by EOX (contains modified Copernicus Sentinel data).`}
       </p>
     </Card>
   )

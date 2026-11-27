@@ -1,9 +1,16 @@
 import { CONDITION_COLOUR, CONDITION_HINT } from '../lib/ui'
 import type { Condition } from '../types'
+import type { NdviInfo } from './MapView'
 
 const CONDITIONS: Condition[] = ['Good', 'Fair', 'Poor']
 
-export function Legend() {
+interface Props {
+  ndvi: NdviInfo | null
+  ndviOn: boolean
+  onToggleNdvi: () => void
+}
+
+export function Legend({ ndvi, ndviOn, onToggleNdvi }: Props) {
   return (
     <div className="glass w-[220px] rounded-[20px] p-4 text-sm">
       <h2 className="font-display text-[13px] font-bold tracking-wide text-white">Lake Condition</h2>
@@ -37,9 +44,32 @@ export function Legend() {
         <span>Low (Dry/Bare)</span>
         <span>High (Vegetation)</span>
       </div>
-      <p className="mt-2 text-[11px] leading-snug text-amber-200/80">
-        Greenness overlay arrives with the satellite pipeline. The map shows natural-colour imagery for now.
-      </p>
+      {ndvi ? (
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-2 text-[12px] text-teal-50/85">
+          <span>
+            Show greenness
+            <span className="block text-[10px] text-teal-50/55">
+              Sentinel-2, {ndvi.season} {ndvi.year}
+            </span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={ndviOn}
+            aria-label="Show greenness overlay"
+            onClick={onToggleNdvi}
+            className={'relative h-5 w-9 shrink-0 rounded-full transition-colors ' + (ndviOn ? 'bg-accent-strong' : 'bg-teal-100/20')}
+          >
+            <span
+              className={'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-[left] ' + (ndviOn ? 'left-[18px]' : 'left-0.5')}
+            />
+          </button>
+        </label>
+      ) : (
+        <p className="mt-2 text-[11px] leading-snug text-amber-200/80">
+          Greenness overlay appears once the satellite pipeline has run. The map shows natural-colour imagery for now.
+        </p>
+      )}
     </div>
   )
 }

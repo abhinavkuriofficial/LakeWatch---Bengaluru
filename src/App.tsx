@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { TopBar } from './components/TopBar'
-import { MapView, enterDashboardMode } from './components/MapView'
+import { MapView, enterDashboardMode, type NdviInfo } from './components/MapView'
 import { Intro, INTRO_SEEN_KEY, cleanUpIntro } from './components/Intro'
 import { prefersReducedMotion } from './lib/ui'
 import type { Map as MlMap } from 'maplibre-gl'
@@ -50,6 +50,8 @@ export default function App() {
   const [reporting, setReporting] = useState(false)
   const [intro, setIntro] = useState<IntroMode>(initialIntro)
   const [map, setMap] = useState<MlMap | null>(null)
+  const [ndvi, setNdvi] = useState<NdviInfo | null>(null)
+  const [ndviOn, setNdviOn] = useState(false)
   const introOn = intro !== 'off'
   const isMobile = useIsMobile()
   const selected = lakes?.find((l) => l.id === selectedId) ?? null
@@ -138,6 +140,8 @@ export default function App() {
             intro={intro === 'full'}
             chromeHidden={introOn}
             onMap={setMap}
+            ndviOn={ndviOn}
+            onNdviInfo={setNdvi}
           />
         ) : intro === 'full' ? null : (
           <div className="absolute inset-0 grid place-items-center bg-ink-900" role="status">
@@ -162,7 +166,7 @@ export default function App() {
         )}
 
         <div className={'absolute bottom-8 left-3 z-10 ' + chrome + ' ' + (isMobile && panelOpen ? 'hidden' : 'hidden sm:block')}>
-          <Legend />
+          <Legend ndvi={ndvi} ndviOn={ndviOn} onToggleNdvi={() => setNdviOn((v) => !v)} />
         </div>
 
         <AnimatePresence>

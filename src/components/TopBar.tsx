@@ -24,6 +24,14 @@ export function TopBar({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
         <ul className="flex items-center gap-1 rounded-full border border-teal-300/15 bg-ink-950/60 p-1">
           {NAV.map((item) => {
             const active = item === 'Map'
+            if (item === 'About')
+              return (
+                <li key={item}>
+                  <a href="/docs" className="block rounded-full px-5 py-1.5 text-sm font-medium text-teal-50/70 transition-colors hover:text-white">
+                    About
+                  </a>
+                </li>
+              )
             return (
               <li key={item}>
                 <button

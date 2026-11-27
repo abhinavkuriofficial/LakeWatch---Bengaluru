@@ -19,6 +19,34 @@ interface Props {
   chromeHidden?: boolean
   /** Called once our layers exist, so the intro can drive the camera. */
   onMap?: (map: MlMap) => void
+  /** Show the NDVI greenness overlay (made by the satellite pipeline). */
+  ndviOn?: boolean
+  /** Tells the page whether a greenness overlay exists, and for which season. */
+  onNdviInfo?: (info: NdviInfo | null) => void
+}
+
+export interface NdviInfo {
+  year: number
+  season: string
+  coordinates: [[number, number], [number, number], [number, number], [number, number]]
+}
+
+/** Adds the greenness (NDVI) image from public/overlays if the pipeline has produced one. */
+async function addNdviOverlay(map: MlMap): Promise<NdviInfo | null> {
+  try {
+    const res = await fetch('/overlays/ndvi.json', { cache: 'no-cache' })
+    if (!res.ok || !res.headers.get('content-type')?.includes('json')) return null
+    const info = (await res.json()) as NdviInfo
+    if (map.getSource('ndvi')) return info
+    map.addSource('ndvi', { type: 'image', url: `/overlays/ndvi.png?v=${info.year}`, coordinates: info.coordinates })
+    map.addLayer(
+      { id: 'ndvi', type: 'raster', source: 'ndvi', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.6, 'raster-fade-duration': 300 } },
+      'roads-major',
+    )
+    return info
+  } catch {
+    return null
+  }
 }
 
 /** The camera the dashboard starts with: the whole city in view. */
@@ -154,7 +182,11 @@ export function MapView({
   intro = false,
   chromeHidden = false,
   onMap,
+  ndviOn = false,
+  onNdviInfo,
 }: Props) {
+  const onNdviInfoRef = useRef(onNdviInfo)
+  onNdviInfoRef.current = onNdviInfo
   const wrapperRef = useRef<HTMLDivElement>(null)
   const onMapRef = useRef(onMap)
   onMapRef.current = onMap
@@ -252,6 +284,7 @@ export function MapView({
         for (const id of ['city-glow', 'city-line', 'lake-fill', 'lake-outline']) map.setLayoutProperty(id, 'visibility', 'none')
       }
       onMapRef.current?.(map)
+      addNdviOverlay(map).then((info) => onNdviInfoRef.current?.(info))
     })
 
     // City name label in the middle.
@@ -313,6 +346,12 @@ export function MapView({
     else map.flyTo({ ...camera, speed: 0.9, curve: 1.5, essential: true, easing: (t) => 1 - Math.pow(1 - t, 3) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId])
+
+  // Greenness overlay on/off.
+  useEffect(() => {
+    const map = mapRef.current
+    if (map?.getLayer('ndvi')) map.setLayoutProperty('ndvi', 'visibility', ndviOn ? 'visible' : 'none')
+  }, [ndviOn])
 
   const toggle3D = () => {
     const map = mapRef.current

@@ -10,18 +10,13 @@ import { AuthProvider } from './auth/AuthProvider'
 
 // The admin page is only downloaded when someone opens /admin.
 const AdminPage = lazy(() => import('./admin/AdminPage'))
-const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin'
+const DocsPage = lazy(() => import('./docs/DocsPage'))
+const route = window.location.pathname.replace(/\/+$/, '')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      {isAdminRoute ? (
-        <Suspense fallback={null}>
-          <AdminPage />
-        </Suspense>
-      ) : (
-        <App />
-      )}
+      <Suspense fallback={null}>{route === '/admin' ? <AdminPage /> : route === '/docs' ? <DocsPage /> : <App />}</Suspense>
     </AuthProvider>
   </StrictMode>,
 )
