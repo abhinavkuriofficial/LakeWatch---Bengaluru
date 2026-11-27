@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { TopBar } from './components/TopBar'
-import { MapView } from './components/MapView'
+import { MapView, enterDashboardMode } from './components/MapView'
+import { Intro, INTRO_SEEN_KEY, cleanUpIntro } from './components/Intro'
+import { prefersReducedMotion } from './lib/ui'
+import type { Map as MlMap } from 'maplibre-gl'
 import { SearchBox } from './components/SearchBox'
 import { Legend } from './components/Legend'
 import { LakePanel } from './components/panel/LakePanel'
@@ -10,6 +13,21 @@ import { AuthModal, type AuthMode } from './auth/AuthModal'
 import { useAuth } from './auth/AuthProvider'
 import { loadLakes } from './lib/lakesRepo'
 import type { Lake } from './types'
+
+type IntroMode = 'full' | 'static' | 'off'
+
+/** Intro plays once per browser; add ?intro to the address to see it again. */
+function initialIntro(): IntroMode {
+  const forced = new URLSearchParams(window.location.search).has('intro')
+  let seen = false
+  try {
+    seen = localStorage.getItem(INTRO_SEEN_KEY) === '1'
+  } catch {
+    /* storage blocked */
+  }
+  if (seen && !forced) return 'off'
+  return prefersReducedMotion() ? 'static' : 'full'
+}
 
 function useIsMobile() {
   const query = '(max-width: 767px)'
@@ -30,6 +48,9 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [auth, setAuth] = useState<{ mode: AuthMode; reason?: string } | null>(null)
   const [reporting, setReporting] = useState(false)
+  const [intro, setIntro] = useState<IntroMode>(initialIntro)
+  const [map, setMap] = useState<MlMap | null>(null)
+  const introOn = intro !== 'off'
   const isMobile = useIsMobile()
   const selected = lakes?.find((l) => l.id === selectedId) ?? null
   const anySample = !!lakes?.some((l) => l.is_sample)
@@ -72,17 +93,40 @@ export default function App() {
     setAuth({ mode: 'login', reason: 'Please log in or create a free account to share a photo or report.' })
   }
 
+  const enterApp = () => {
+    if (map) {
+      cleanUpIntro(map)
+      enterDashboardMode(map, document.querySelector<HTMLElement>('.intro-mode'), intro === 'full')
+    }
+    setIntro('off')
+    if (window.location.search.includes('intro')) window.history.replaceState(null, '', window.location.pathname)
+  }
+
   const panelOpen = !!selected
   // Keep in step with the panel width in LakePanel: clamp(360px, 38vw, 540px) plus its 12px gap.
   const panelWidth = Math.min(Math.max(360, window.innerWidth * 0.38), 540) + 12
   const rightInset = panelOpen && !isMobile ? panelWidth : 0
   const bottomInset = panelOpen && isMobile ? Math.round(window.innerHeight * 0.55) : 0
 
+  // Dashboard pieces fade in once the intro hands over.
+  const chrome = 'transition-opacity duration-700 ' + (introOn ? 'pointer-events-none opacity-0' : 'opacity-100')
+
   return (
     <div className="flex h-full flex-col bg-ink-950">
-      <TopBar onAuth={(mode) => setAuth({ mode })} />
+      <div className={chrome} aria-hidden={introOn}>
+        <TopBar onAuth={(mode) => setAuth({ mode })} />
+      </div>
 
-      <main className="relative mx-3 mt-3 flex-1 overflow-hidden rounded-[20px] border border-teal-300/10 sm:mx-4">
+      <motion.main
+        layout
+        transition={{ layout: { duration: 0.9, ease: [0.65, 0, 0.35, 1] } }}
+        className={
+          'overflow-hidden ' +
+          (intro === 'full'
+            ? 'starfield fixed inset-0 z-40'
+            : 'relative mx-3 mt-3 flex-1 rounded-[20px] border border-teal-300/10 sm:mx-4')
+        }
+      >
         {lakes ? (
           <MapView
             lakes={lakes}
@@ -91,8 +135,11 @@ export default function App() {
             onNotice={setNotice}
             rightInset={rightInset}
             bottomInset={bottomInset}
+            intro={intro === 'full'}
+            chromeHidden={introOn}
+            onMap={setMap}
           />
-        ) : (
+        ) : intro === 'full' ? null : (
           <div className="absolute inset-0 grid place-items-center bg-ink-900" role="status">
             <div className="flex flex-col items-center gap-3 text-sm text-teal-50/75">
               <span className="h-10 w-10 animate-spin rounded-full border-2 border-teal-300/25 border-t-accent" />
@@ -102,7 +149,7 @@ export default function App() {
         )}
 
         {lakes && (
-          <div className="absolute top-3 left-3 z-20 flex flex-col gap-2">
+          <div className={'absolute top-3 left-3 z-20 flex flex-col gap-2 ' + chrome}>
             <div className="relative z-10">
               <SearchBox lakes={lakes} onSelect={select} />
             </div>
@@ -114,7 +161,7 @@ export default function App() {
           </div>
         )}
 
-        <div className={'absolute bottom-8 left-3 z-10 ' + (isMobile && panelOpen ? 'hidden' : 'hidden sm:block')}>
+        <div className={'absolute bottom-8 left-3 z-10 ' + chrome + ' ' + (isMobile && panelOpen ? 'hidden' : 'hidden sm:block')}>
           <Legend />
         </div>
 
@@ -138,11 +185,19 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
-      </main>
+      </motion.main>
 
-      <footer className="px-4 py-2 text-center text-[11px] text-teal-50/60">
+      <footer className={'px-4 py-2 text-center text-[11px] text-teal-50/60 ' + chrome}>
         Satellite data: Copernicus Sentinel-2 | Weather: Open-Meteo | Map: OpenStreetMap | Photos: Wikimedia Commons
+        {' · '}
+        <a href="/?intro" className="underline decoration-dotted hover:text-white">
+          Replay intro
+        </a>
       </footer>
+
+      <AnimatePresence>
+        {introOn && <Intro key="intro" map={map} animated={intro === 'full'} onEnter={enterApp} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {auth && (

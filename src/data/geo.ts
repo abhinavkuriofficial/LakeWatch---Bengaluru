@@ -11,7 +11,7 @@ import type { Lake } from '../types'
  */
 
 // [lng, lat] points going clockwise around the city.
-const CITY_OUTLINE: [number, number][] = [
+export const CITY_OUTLINE: [number, number][] = [
   [77.5605, 13.1385],
   [77.6185, 13.1435],
   [77.6655, 13.1095],

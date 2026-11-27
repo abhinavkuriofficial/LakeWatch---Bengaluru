@@ -116,6 +116,99 @@ body {
   }
 }
 
+/* ---- Intro mode: the map starts empty and the intro reveals things ---- */
+/* MapLibre writes its own inline opacity on marker elements (to hide markers behind the globe),
+   so we hide their children instead of the marker itself. */
+.lake-pin > *,
+.city-label > * {
+  transition: opacity 600ms ease;
+}
+.intro-mode .lake-pin:not(.intro-reveal) {
+  pointer-events: none;
+}
+.intro-mode .lake-pin:not(.intro-reveal) > *,
+.intro-mode .city-label > *,
+.intro-mode .maplibregl-ctrl-scale {
+  opacity: 0;
+}
+.intro-mode .lake-pin.intro-reveal svg {
+  animation: pin-drop 600ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes pin-drop {
+  from {
+    transform: translateY(-18px) scale(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Twinkling star field behind the globe */
+.starfield {
+  background-color: #02060a;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 120px 80px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 200px 160px, #fff, transparent),
+    radial-gradient(1px 1px at 280px 40px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 330px 210px, #cfe7ff, transparent),
+    radial-gradient(1.5px 1.5px at 60px 220px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(1px 1px at 160px 260px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1px 1px at 380px 120px, #fff, transparent);
+  background-size: 400px 300px;
+}
+.starfield::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 50px 90px, #fff, transparent),
+    radial-gradient(1px 1px at 240px 20px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 310px 260px, #e0f2fe, transparent);
+  background-size: 350px 280px;
+  animation: twinkle 3.5s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Pulsing target marker used by the intro */
+.intro-target {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 18px 4px rgba(45, 212, 191, 0.8);
+}
+.intro-target::before,
+.intro-target::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid #5eead4;
+  animation: target-ring 1.8s ease-out infinite;
+}
+.intro-target::after {
+  animation-delay: 0.9s;
+}
+@keyframes target-ring {
+  from {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
 /* ---- MapLibre scale bar, restyled to match the glass UI ---- */
 .maplibregl-ctrl-scale {
   background: rgba(6, 18, 15, 0.7) !important;

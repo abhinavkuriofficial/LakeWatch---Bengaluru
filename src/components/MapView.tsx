@@ -13,6 +13,33 @@ interface Props {
   /** Pixels of map hidden behind the right-hand panel, so flyTo centres the lake in the visible part. */
   rightInset: number
   bottomInset: number
+  /** Start zoomed out on a globe for the intro sequence (read once, when the map is created). */
+  intro?: boolean
+  /** Hides the map's own buttons and loading cover while the intro plays. */
+  chromeHidden?: boolean
+  /** Called once our layers exist, so the intro can drive the camera. */
+  onMap?: (map: MlMap) => void
+}
+
+/** The camera the dashboard starts with: the whole city in view. */
+export const CITY_VIEW_BOUNDS: [[number, number], [number, number]] = [
+  [77.46, 12.83],
+  [77.79, 13.15],
+]
+
+/** Switch the map from "intro" mode to the normal dashboard: limits, layers and pins. */
+export function enterDashboardMode(map: MlMap, container: HTMLElement | null, animate: boolean) {
+  container?.classList.remove('intro-mode')
+  for (const id of ['city-glow', 'city-line', 'lake-fill', 'lake-outline']) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible')
+  }
+  map.setMinZoom(9.5)
+  map.setMaxBounds(MAX_BOUNDS)
+  const camera = map.cameraForBounds(CITY_VIEW_BOUNDS, { padding: 40 })
+  if (camera) {
+    if (animate) map.easeTo({ ...camera, pitch: 0, bearing: 0, duration: 1200 })
+    else map.jumpTo({ ...camera, pitch: 0, bearing: 0 })
+  }
 }
 
 const STYLE: StyleSpecification = {
@@ -45,6 +72,11 @@ const STYLE: StyleSpecification = {
     },
   },
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  // A real 3D Earth when zoomed out (used by the intro); it flattens to a normal map when zoomed in.
+  projection: { type: 'globe' },
+  sky: {
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0],
+  },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#0b1f1a' } },
     {
@@ -112,7 +144,20 @@ function pinSvg(colour: string) {
     </svg>`
 }
 
-export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bottomInset }: Props) {
+export function MapView({
+  lakes,
+  selectedId,
+  onSelect,
+  onNotice,
+  rightInset,
+  bottomInset,
+  intro = false,
+  chromeHidden = false,
+  onMap,
+}: Props) {
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const onMapRef = useRef(onMap)
+  onMapRef.current = onMap
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const pinEls = useRef(new Map<string, HTMLButtonElement>())
@@ -128,20 +173,25 @@ export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bot
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: STYLE,
-      center: CITY_CENTRE,
-      zoom: 10.6,
-      bounds: [
-        [77.46, 12.83],
-        [77.79, 13.15],
-      ],
-      fitBoundsOptions: { padding: 40 },
-      minZoom: 9.5,
       maxZoom: 17,
-      maxBounds: MAX_BOUNDS,
       attributionControl: { compact: true },
       maxPitch: 70,
+      ...(intro
+        ? // Intro: the whole Earth, centred on India. Limits are added when the dashboard starts.
+          { center: [80, 18] as [number, number], zoom: 1.6, minZoom: 0 }
+        : {
+            center: CITY_CENTRE,
+            zoom: 10.6,
+            bounds: CITY_VIEW_BOUNDS,
+            fitBoundsOptions: { padding: 40 },
+            minZoom: 9.5,
+            maxBounds: MAX_BOUNDS,
+          }),
     })
     mapRef.current = map
+    // Handy for debugging in the browser console while developing (never in the live site).
+    if (import.meta.env.DEV) (window as unknown as { __lakewatchMap: MlMap }).__lakewatchMap = map
+    if (intro) wrapperRef.current?.classList.add('intro-mode')
 
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 }), 'bottom-left')
 
@@ -196,13 +246,19 @@ export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bot
       })
       map.on('mouseenter', 'lake-fill', () => (map.getCanvas().style.cursor = 'pointer'))
       map.on('mouseleave', 'lake-fill', () => (map.getCanvas().style.cursor = ''))
+
+      if (intro) {
+        // The intro reveals these itself, step by step.
+        for (const id of ['city-glow', 'city-line', 'lake-fill', 'lake-outline']) map.setLayoutProperty(id, 'visibility', 'none')
+      }
+      onMapRef.current?.(map)
     })
 
     // City name label in the middle.
     const cityLabel = document.createElement('div')
     cityLabel.className =
-      'pointer-events-none font-display text-2xl font-bold tracking-wide text-white/90 [text-shadow:0_2px_10px_rgba(0,0,0,.8)]'
-    cityLabel.textContent = 'Bengaluru'
+      'city-label pointer-events-none font-display text-2xl font-bold tracking-wide text-white/90 [text-shadow:0_2px_10px_rgba(0,0,0,.8)]'
+    cityLabel.innerHTML = '<span>Bengaluru</span>'
     new maplibregl.Marker({ element: cityLabel }).setLngLat([77.555, 12.975]).addTo(map)
 
     // One teardrop pin per lake, coloured by condition.
@@ -210,6 +266,7 @@ export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bot
       const el = document.createElement('button')
       el.type = 'button'
       el.className = 'lake-pin'
+      el.dataset.lake = lake.id
       el.style.color = CONDITION_COLOUR[lake.condition]
       el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}`)
       el.innerHTML = `${pinSvg(CONDITION_COLOUR[lake.condition])}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
@@ -288,9 +345,9 @@ export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bot
   }
 
   return (
-    <div className="absolute inset-0">
+    <div ref={wrapperRef} className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" role="region" aria-label="Map of Bengaluru lakes" />
-      {!ready && !loadError && (
+      {!ready && !loadError && !chromeHidden && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-ink-900" role="status">
           <div className="flex flex-col items-center gap-3 text-sm text-teal-50/75">
             <span className="h-10 w-10 animate-spin rounded-full border-2 border-teal-300/25 border-t-accent" />
@@ -306,7 +363,10 @@ export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bot
           </div>
         </div>
       )}
-      <div className="absolute top-3 right-3 z-10" style={{ marginRight: rightInset }}>
+      <div
+        className={'absolute top-3 right-3 z-10 transition-opacity duration-700 ' + (chromeHidden ? 'pointer-events-none opacity-0' : 'opacity-100')}
+        style={{ marginRight: rightInset }}
+      >
         <MapControls
           is3D={is3D}
           onToggle3D={toggle3D}
