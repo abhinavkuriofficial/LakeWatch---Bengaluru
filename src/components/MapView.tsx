@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState } from 'react'
+import maplibregl, { type Map as MlMap, type StyleSpecification } from 'maplibre-gl'
+import type { Lake } from '../types'
+import { CITY_CENTRE, MAX_BOUNDS, cityBoundary, isInsideBengaluru, lakeShapes } from '../data/geo'
+import { CONDITION_COLOUR, prefersReducedMotion } from '../lib/ui'
+import { MapControls } from './MapControls'
+
+interface Props {
+  lakes: Lake[]
+  selectedId: string | null
+  onSelect: (lake: Lake) => void
+  onNotice: (msg: string) => void
+  /** Pixels of map hidden behind the right-hand panel, so flyTo centres the lake in the visible part. */
+  rightInset: number
+  bottomInset: number
+}
+
+const STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    // Sentinel-2 cloud-free composite (EOX). Replaced by our own pre-rendered tiles in the pipeline stage.
+    satellite: {
+      type: 'raster',
+      tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg'],
+      tileSize: 256,
+      maxzoom: 15,
+      attribution:
+        '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless by EOX</a> (contains modified Copernicus Sentinel data 2021)',
+    },
+    // OpenStreetMap roads and place names (OpenFreeMap vector tiles, no API key needed).
+    osm: {
+      type: 'vector',
+      url: 'https://tiles.openfreemap.org/planet',
+      attribution:
+        '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    },
+  },
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': '#0b1f1a' } },
+    {
+      id: 'satellite',
+      type: 'raster',
+      source: 'satellite',
+      paint: { 'raster-saturation': 0.15, 'raster-contrast': 0.08, 'raster-brightness-max': 0.92 },
+    },
+    {
+      id: 'roads-major',
+      type: 'line',
+      source: 'osm',
+      'source-layer': 'transportation',
+      filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary']]],
+      paint: {
+        'line-color': '#f8e7b5',
+        'line-opacity': 0.45,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 14, 2.2],
+      },
+    },
+    {
+      id: 'roads-minor',
+      type: 'line',
+      source: 'osm',
+      'source-layer': 'transportation',
+      minzoom: 13,
+      filter: ['in', ['get', 'class'], ['literal', ['secondary', 'tertiary']]],
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.3, 'line-width': 1 },
+    },
+    {
+      id: 'place-labels',
+      type: 'symbol',
+      source: 'osm',
+      'source-layer': 'place',
+      minzoom: 11.5,
+      filter: ['in', ['get', 'class'], ['literal', ['suburb', 'neighbourhood', 'quarter']]],
+      layout: {
+        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 10, 15, 13],
+      },
+      paint: { 'text-color': '#e6f4f1', 'text-halo-color': 'rgba(6,18,15,.85)', 'text-halo-width': 1.4 },
+    },
+  ],
+}
+
+function pinSvg(colour: string) {
+  return `
+    <svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true">
+      <path d="M15 1C7.3 1 1.5 6.9 1.5 14.3 1.5 24.5 15 39 15 39s13.5-14.5 13.5-24.7C28.5 6.9 22.7 1 15 1z"
+        fill="${colour}" stroke="#ffffff" stroke-width="2"/>
+      <path d="M8.5 15.5c1.6-1.9 3.3-1.9 4.9 0s3.3 1.9 4.9 0 2.3-1.6 3.2-1" fill="none" stroke="#fff"
+        stroke-width="2" stroke-linecap="round"/>
+    </svg>`
+}
+
+export function MapView({ lakes, selectedId, onSelect, onNotice, rightInset, bottomInset }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MlMap | null>(null)
+  const pinEls = useRef(new Map<string, HTMLButtonElement>())
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+  const [is3D, setIs3D] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  // Create the map once.
+  useEffect(() => {
+    if (!containerRef.current) return
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: STYLE,
+      center: CITY_CENTRE,
+      zoom: 10.6,
+      bounds: [
+        [77.46, 12.83],
+        [77.79, 13.15],
+      ],
+      fitBoundsOptions: { padding: 40 },
+      minZoom: 9.5,
+      maxZoom: 17,
+      maxBounds: MAX_BOUNDS,
+      attributionControl: { compact: true },
+      maxPitch: 70,
+    })
+    mapRef.current = map
+
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 110 }), 'bottom-left')
+
+    map.on('error', (e) => {
+      // Tile hiccups are normal; only flag errors that stop the map from showing at all.
+      if (!map.loaded() && /style|Failed to fetch/i.test(String(e.error?.message))) setLoadError(true)
+    })
+
+    map.once('load', () => setReady(true))
+    // Never leave people staring at a spinner: show whatever has loaded after 8 s.
+    const readyFallback = setTimeout(() => setReady(true), 8000)
+    map.once('remove', () => clearTimeout(readyFallback))
+    // Draw our own layers as soon as the style is ready, without waiting for every satellite tile.
+    map.once('style.load', () => {
+      map.addSource('city', { type: 'geojson', data: cityBoundary })
+      map.addLayer({
+        id: 'city-glow',
+        type: 'line',
+        source: 'city',
+        paint: { 'line-color': '#ffffff', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 5 },
+      })
+      map.addLayer({
+        id: 'city-line',
+        type: 'line',
+        source: 'city',
+        paint: { 'line-color': '#ffffff', 'line-width': 2.5, 'line-opacity': 0.95 },
+      })
+
+      map.addSource('lakes', { type: 'geojson', data: lakeShapes(lakes), promoteId: 'id' })
+      map.addLayer({
+        id: 'lake-fill',
+        type: 'fill',
+        source: 'lakes',
+        paint: {
+          'fill-color': '#2dd4bf',
+          'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.55, 0.32],
+        },
+      })
+      map.addLayer({
+        id: 'lake-outline',
+        type: 'line',
+        source: 'lakes',
+        paint: {
+          'line-color': '#99f6e4',
+          'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.2],
+        },
+      })
+      map.on('click', 'lake-fill', (e) => {
+        const id = e.features?.[0]?.properties?.id
+        const lake = lakes.find((l) => l.id === id)
+        if (lake) onSelectRef.current(lake)
+      })
+      map.on('mouseenter', 'lake-fill', () => (map.getCanvas().style.cursor = 'pointer'))
+      map.on('mouseleave', 'lake-fill', () => (map.getCanvas().style.cursor = ''))
+    })
+
+    // City name label in the middle.
+    const cityLabel = document.createElement('div')
+    cityLabel.className =
+      'pointer-events-none font-display text-2xl font-bold tracking-wide text-white/90 [text-shadow:0_2px_10px_rgba(0,0,0,.8)]'
+    cityLabel.textContent = 'Bengaluru'
+    new maplibregl.Marker({ element: cityLabel }).setLngLat([77.555, 12.975]).addTo(map)
+
+    // One teardrop pin per lake, coloured by condition.
+    for (const lake of lakes) {
+      const el = document.createElement('button')
+      el.type = 'button'
+      el.className = 'lake-pin'
+      el.style.color = CONDITION_COLOUR[lake.condition]
+      el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}`)
+      el.innerHTML = `${pinSvg(CONDITION_COLOUR[lake.condition])}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
+      el.addEventListener('click', (e) => {
+        e.stopPropagation()
+        onSelectRef.current(lake)
+      })
+      pinEls.current.set(lake.id, el)
+      new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lake.centroid).addTo(map)
+    }
+
+    return () => {
+      pinEls.current.clear()
+      map.remove()
+      mapRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Fly to the selected lake and highlight it.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+
+    pinEls.current.forEach((el, id) => el.classList.toggle('is-active', id === selectedId))
+
+    const setSelectedState = () => {
+      if (!map.getSource('lakes')) return
+      for (const lake of lakes) map.setFeatureState({ source: 'lakes', id: lake.id }, { selected: lake.id === selectedId })
+    }
+    if (map.getSource('lakes')) setSelectedState()
+    else map.once('idle', setSelectedState)
+
+    const lake = lakes.find((l) => l.id === selectedId)
+    if (!lake) return
+    const camera = {
+      center: lake.centroid,
+      zoom: lake.area_ha_latest > 150 ? 13.6 : 14.6,
+      pitch: is3D ? 60 : 35,
+      bearing: is3D ? -20 : 0,
+      padding: { top: 80, bottom: 40 + bottomInset, left: 40, right: 40 + rightInset },
+    }
+    if (prefersReducedMotion()) map.jumpTo(camera)
+    else map.flyTo({ ...camera, speed: 0.9, curve: 1.5, essential: true, easing: (t) => 1 - Math.pow(1 - t, 3) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId])
+
+  const toggle3D = () => {
+    const map = mapRef.current
+    if (!map) return
+    const next = !is3D
+    setIs3D(next)
+    map.easeTo({ pitch: next ? 60 : 0, bearing: next ? -20 : 0, duration: prefersReducedMotion() ? 0 : 900 })
+  }
+
+  const locate = () => {
+    if (!('geolocation' in navigator)) {
+      onNotice('Your browser cannot share your location.')
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const here: [number, number] = [pos.coords.longitude, pos.coords.latitude]
+        if (!isInsideBengaluru(here)) {
+          onNotice('You seem to be outside Bengaluru, so the map stays on the city.')
+          return
+        }
+        const dot = document.createElement('div')
+        dot.className = 'h-4 w-4 rounded-full border-2 border-white bg-sky-500 shadow-[0_0_0_6px_rgba(14,165,233,.3)]'
+        new maplibregl.Marker({ element: dot }).setLngLat(here).addTo(mapRef.current!)
+        mapRef.current?.flyTo({ center: here, zoom: 14, essential: true })
+      },
+      () => onNotice('Location permission was not given, so we could not find you.'),
+      { enableHighAccuracy: false, timeout: 10_000 },
+    )
+  }
+
+  return (
+    <div className="absolute inset-0">
+      <div ref={containerRef} className="h-full w-full" role="region" aria-label="Map of Bengaluru lakes" />
+      {!ready && !loadError && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center bg-ink-900" role="status">
+          <div className="flex flex-col items-center gap-3 text-sm text-teal-50/75">
+            <span className="h-10 w-10 animate-spin rounded-full border-2 border-teal-300/25 border-t-accent" />
+            Loading satellite map of Bengaluru…
+          </div>
+        </div>
+      )}
+      {loadError && (
+        <div className="absolute inset-0 grid place-items-center bg-ink-950/80 p-6 text-center">
+          <div className="glass max-w-sm rounded-[20px] p-5">
+            <p className="font-display text-lg font-bold">The map could not load</p>
+            <p className="mt-1 text-sm text-teal-50/75">Check your internet connection and refresh the page.</p>
+          </div>
+        </div>
+      )}
+      <div className="absolute top-3 right-3 z-10" style={{ marginRight: rightInset }}>
+        <MapControls
+          is3D={is3D}
+          onToggle3D={toggle3D}
+          onZoomIn={() => mapRef.current?.zoomIn()}
+          onZoomOut={() => mapRef.current?.zoomOut()}
+          onLocate={locate}
+        />
+      </div>
+    </div>
+  )
+}

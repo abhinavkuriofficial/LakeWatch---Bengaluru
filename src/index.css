@@ -1,0 +1,146 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif;
+
+  /* Dark-green glass palette */
+  --color-ink-950: #06120f;
+  --color-ink-900: #0b1f1a;
+  --color-ink-800: #12302a;
+  --color-ink-700: #1b4038;
+  --color-accent: #2dd4bf;
+  --color-accent-strong: #14b8a6;
+  --color-good: #22c55e;
+  --color-fair: #f59e0b;
+  --color-poor: #ef4444;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-950);
+  color: #e6f4f1;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Frosted dark-green card used across the UI */
+.glass {
+  background: rgba(11, 31, 26, 0.78);
+  border: 1px solid rgba(94, 234, 212, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Lake pins (HTML markers on the map) ---- */
+/* No `position` here: MapLibre positions markers absolutely and that must win. */
+.lake-pin {
+  width: 30px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.lake-pin svg {
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+  transform-origin: 50% 100%;
+  transition: transform 180ms ease;
+}
+.lake-pin:hover svg,
+.lake-pin:focus-visible svg,
+.lake-pin.is-active svg {
+  transform: scale(1.18);
+}
+.lake-pin .pin-chip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 18, 15, 0.92);
+  border: 1px solid rgba(94, 234, 212, 0.25);
+  color: #fff;
+  font: 600 12px/1.3 var(--font-sans);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+.lake-pin:hover .pin-chip,
+.lake-pin:focus-visible .pin-chip,
+.lake-pin.is-active .pin-chip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.lake-pin .pin-pulse {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 26px;
+  height: 12px;
+  margin-left: -13px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+.lake-pin.is-active .pin-pulse {
+  animation: pin-pulse 1.6s ease-out infinite;
+}
+@keyframes pin-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* ---- MapLibre scale bar, restyled to match the glass UI ---- */
+.maplibregl-ctrl-scale {
+  background: rgba(6, 18, 15, 0.7) !important;
+  border-color: rgba(230, 244, 241, 0.8) !important;
+  color: #e6f4f1 !important;
+  font: 500 11px var(--font-sans) !important;
+}
+.maplibregl-ctrl-attrib {
+  background: rgba(6, 18, 15, 0.7) !important;
+  color: #cfe7e2 !important;
+  font-size: 10px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #99f6e4 !important;
+}
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

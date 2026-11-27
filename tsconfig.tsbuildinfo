@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/lakepreview.tsx","./src/components/legend.tsx","./src/components/logo.tsx","./src/components/mapcontrols.tsx","./src/components/mapview.tsx","./src/components/searchbox.tsx","./src/components/topbar.tsx","./src/data/geo.ts","./src/data/lakes.ts","./src/lib/ui.ts","./vite.config.ts"],"version":"5.8.3"}
