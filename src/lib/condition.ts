@@ -5,7 +5,9 @@ export function yearOnYear(lake: Lake) {
   const h = lake.area_history
   const last = h[h.length - 1]
   const prev = h[h.length - 2]
-  return { pct: ((last.area_ha - prev.area_ha) / prev.area_ha) * 100, last, prev }
+  // A lake with no open water last year has no meaningful percentage change.
+  const pct = prev.area_ha > 0 ? ((last.area_ha - prev.area_ha) / prev.area_ha) * 100 : last.area_ha > 0 ? 100 : 0
+  return { pct, last, prev }
 }
 
 /**
