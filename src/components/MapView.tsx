@@ -27,6 +27,15 @@ const STYLE: StyleSpecification = {
       attribution:
         '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless by EOX</a> (contains modified Copernicus Sentinel data 2021)',
     },
+    // Sentinel-2 pixels are 10 m wide, so it turns blurry when zoomed in close.
+    // Above zoom 13 we fade to sharper aerial imagery (Esri World Imagery, ~0.5 m in Bengaluru).
+    sharp: {
+      type: 'raster',
+      tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Close-up imagery &copy; Esri, Maxar, Earthstar Geographics',
+    },
     // OpenStreetMap roads and place names (OpenFreeMap vector tiles, no API key needed).
     osm: {
       type: 'vector',
@@ -43,6 +52,17 @@ const STYLE: StyleSpecification = {
       type: 'raster',
       source: 'satellite',
       paint: { 'raster-saturation': 0.15, 'raster-contrast': 0.08, 'raster-brightness-max': 0.92 },
+    },
+    {
+      id: 'sharp',
+      type: 'raster',
+      source: 'sharp',
+      minzoom: 12.5,
+      paint: {
+        'raster-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 13.5, 1],
+        'raster-brightness-max': 0.92,
+        'raster-fade-duration': 200,
+      },
     },
     {
       id: 'roads-major',
