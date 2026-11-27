@@ -15,7 +15,7 @@ export function TopBar({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
   const name = displayName ?? user?.email?.split('@')[0] ?? ''
 
   return (
-    <header className="glass relative z-30 mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] px-4 py-2.5 sm:mx-4 md:flex-nowrap">
+    <header className="vt-topbar glass relative z-30 mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] px-4 py-2.5 sm:mx-4 md:flex-nowrap">
       <a href="/" className="flex min-w-0 items-center gap-3" aria-label="LakeWatch Bengaluru home">
         <Logo />
         <div className="min-w-0 leading-tight">
@@ -37,11 +37,13 @@ export function TopBar({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={
-                    'block rounded-full px-5 py-1.5 text-center text-sm font-medium transition-colors ' +
-                    (active ? 'bg-accent-strong text-ink-950' : 'text-teal-50/70 hover:text-white')
+                    'relative block rounded-full px-5 py-1.5 text-center text-sm font-medium transition-colors ' +
+                    (active ? 'text-ink-950' : 'text-teal-50/70 hover:text-white')
                   }
                 >
-                  {label}
+                  {/* The highlight is its own element so it can glide to the new tab between pages. */}
+                  {active && <span className="vt-nav-pill absolute inset-0 rounded-full bg-accent-strong" aria-hidden="true" />}
+                  <span className="relative">{label}</span>
                 </a>
               </li>
             )

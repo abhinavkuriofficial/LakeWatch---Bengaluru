@@ -5,6 +5,7 @@ import '@fontsource/space-grotesk/500.css'
 import '@fontsource/space-grotesk/700.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './index.css'
+import { MotionConfig } from 'framer-motion'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 
@@ -17,8 +18,11 @@ const PAGES: Record<string, ReactNode> = { '/admin': <AdminPage />, '/docs': <Do
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <Suspense fallback={null}>{PAGES[route] ?? <App />}</Suspense>
-    </AuthProvider>
+    {/* reducedMotion="user": all Framer Motion animations calm down when the device asks for less motion */}
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <Suspense fallback={null}>{PAGES[route] ?? <App />}</Suspense>
+      </AuthProvider>
+    </MotionConfig>
   </StrictMode>,
 )

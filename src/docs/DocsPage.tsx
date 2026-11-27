@@ -1,42 +1,67 @@
-import type { ReactNode } from 'react'
-import { Logo } from '../components/Logo'
+import { useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion'
+import { TopBar } from '../components/TopBar'
+import { AuthModal, type AuthMode } from '../auth/AuthModal'
 import { CONDITION_COLOUR, WATER_SWATCH } from '../lib/ui'
 
+/** Each card rises and fades in the first time it scrolls into view; its rows follow one by one. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="glass rounded-[20px] p-6">
-      <h2 className="font-display text-xl font-bold text-white">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed text-teal-50/85">{children}</div>
-    </section>
+    <motion.section
+      className="glass rounded-[20px] p-6"
+      initial={{ opacity: 0, y: 48, scale: 0.98 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      // The huge top margin also reveals cards the reader jumped past, so nothing stays hidden above.
+      viewport={{ once: true, amount: 0.15, margin: '10000px 0px 0px 0px' }}
+      transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+    >
+      <motion.h2
+        className="font-display text-xl font-bold text-white"
+        initial={{ opacity: 0, x: -16 }}
+        whileInView={{ opacity: 1, x: 0 }}
+        viewport={{ once: true, margin: '10000px 0px 0px 0px' }}
+        transition={{ duration: 0.5, delay: 0.15 }}
+      >
+        {title}
+      </motion.h2>
+      <motion.div
+        className="mt-3 space-y-3 text-sm leading-relaxed text-teal-50/85"
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
+        viewport={{ once: true, margin: '10000px 0px 0px 0px' }}
+        transition={{ duration: 0.6, delay: 0.25 }}
+      >
+        {children}
+      </motion.div>
+    </motion.section>
   )
+}
+
+/** Thin teal bar at the top that fills as you read down the page. */
+function ReadingProgress() {
+  const { scrollYProgress } = useScroll()
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 25, restDelta: 0.001 })
+  return <motion.div aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-1 origin-left bg-accent" style={{ scaleX }} />
 }
 
 const th = 'px-3 py-2 text-left text-xs font-semibold text-teal-50/70'
 const td = 'border-t border-teal-100/10 px-3 py-2 align-top'
 
 export default function DocsPage() {
+  const [auth, setAuth] = useState<AuthMode | null>(null)
   return (
     <div className="min-h-full bg-ink-950 pb-16">
-      <header className="glass mx-3 mt-3 flex items-center gap-3 rounded-[20px] px-4 py-2.5 sm:mx-4">
-        <Logo />
-        <div className="leading-tight">
-          <div className="font-display text-[17px] font-bold text-white">
-            LakeWatch <span className="text-accent">Bengaluru</span>
-          </div>
-          <a href="/" className="text-xs text-teal-100/70 hover:text-white">
-            ← Back to the map
-          </a>
-        </div>
-      </header>
+      <ReadingProgress />
+      <TopBar onAuth={setAuth} />
 
       <main className="mx-auto mt-8 max-w-3xl space-y-5 px-4">
-        <div>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}>
           <h1 className="font-display text-3xl font-bold text-white">How LakeWatch works</h1>
           <p className="mt-2 text-teal-50/75">
             LakeWatch looks at Bengaluru&apos;s lakes using free satellite photos taken every few days by the European
             Sentinel-2 satellites. Here is what each number means and how the Good / Fair / Poor rating is decided.
           </p>
-        </div>
+        </motion.div>
 
         <Section title="What we measure">
           <table className="w-full text-sm">
@@ -182,6 +207,7 @@ export default function DocsPage() {
           </ul>
         </Section>
       </main>
+      <AnimatePresence>{auth && <AuthModal mode={auth} onModeChange={setAuth} onClose={() => setAuth(null)} />}</AnimatePresence>
     </div>
   )
 }
