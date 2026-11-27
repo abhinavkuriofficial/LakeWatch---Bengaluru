@@ -44,7 +44,7 @@ def fetch():
             wait = 10 * (attempt + 1)
             print(f"  Overpass error ({e}); retrying in {wait}s")
             time.sleep(wait)
-    raise SystemExit("Could not reach the Overpass API. Try again later.")
+    return None
 
 
 def stitch(ways):
@@ -125,6 +125,11 @@ def distance_km(a, b):
 def main():
     print("Downloading Bengaluru water bodies from OpenStreetMap…")
     elements = fetch()
+    if elements is None:
+        if (OUT / "lake_outlines.geojson").exists():
+            print("  OpenStreetMap server is busy; keeping the outlines downloaded last time.")
+            return
+        raise SystemExit("Could not reach the Overpass API and no saved outlines exist. Try again later.")
     print(f"  {len(elements)} named water features found")
 
     candidates = []
