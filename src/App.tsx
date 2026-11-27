@@ -18,7 +18,10 @@ type IntroMode = 'full' | 'static' | 'off'
 
 /** Intro plays once per browser; add ?intro to the address to see it again. */
 function initialIntro(): IntroMode {
-  const forced = new URLSearchParams(window.location.search).has('intro')
+  const params = new URLSearchParams(window.location.search)
+  // Coming from the Lakes page straight to one lake: skip the intro.
+  if (params.has('lake')) return 'off'
+  const forced = params.has('intro')
   let seen = false
   try {
     seen = localStorage.getItem(INTRO_SEEN_KEY) === '1'
@@ -58,7 +61,12 @@ export default function App() {
   const anySample = !!lakes?.some((l) => l.is_sample)
 
   useEffect(() => {
-    loadLakes().then(({ lakes }) => setLakes(lakes))
+    loadLakes().then(({ lakes }) => {
+      setLakes(lakes)
+      // /?lake=ulsoor opens that lake (used by the Lakes page).
+      const wanted = new URLSearchParams(window.location.search).get('lake')
+      if (wanted && lakes.some((l) => l.id === wanted)) setTimeout(() => setSelectedId(wanted), 600)
+    })
   }, [])
 
   const select = useCallback((lake: Lake) => setSelectedId(lake.id), [])

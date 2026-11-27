@@ -2,14 +2,20 @@ import { Logo } from './Logo'
 import { useAuth } from '../auth/AuthProvider'
 import type { AuthMode } from '../auth/AuthModal'
 
-const NAV = ['Map', 'Lakes', 'About'] as const
+const NAV = [
+  { label: 'Map', href: '/' },
+  { label: 'Lakes', href: '/lakes' },
+  { label: 'About', href: '/docs' },
+] as const
+
+const currentPath = window.location.pathname.replace(/\/+$/, '') || '/'
 
 export function TopBar({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
   const { user, role, displayName, signOut, loading } = useAuth()
   const name = displayName ?? user?.email?.split('@')[0] ?? ''
 
   return (
-    <header className="glass relative z-30 mx-3 mt-3 flex items-center gap-4 rounded-[20px] px-4 py-2.5 sm:mx-4">
+    <header className="glass relative z-30 mx-3 mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[20px] px-4 py-2.5 sm:mx-4 md:flex-nowrap">
       <a href="/" className="flex min-w-0 items-center gap-3" aria-label="LakeWatch Bengaluru home">
         <Logo />
         <div className="min-w-0 leading-tight">
@@ -20,32 +26,23 @@ export function TopBar({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
         </div>
       </a>
 
-      <nav aria-label="Main" className="mx-auto hidden md:block">
-        <ul className="flex items-center gap-1 rounded-full border border-teal-300/15 bg-ink-950/60 p-1">
-          {NAV.map((item) => {
-            const active = item === 'Map'
-            if (item === 'About')
-              return (
-                <li key={item}>
-                  <a href="/docs" className="block rounded-full px-5 py-1.5 text-sm font-medium text-teal-50/70 transition-colors hover:text-white">
-                    About
-                  </a>
-                </li>
-              )
+      {/* On phones the menu drops to its own row under the logo */}
+      <nav aria-label="Main" className="order-last w-full md:order-none md:mx-auto md:w-auto">
+        <ul className="flex items-center justify-center gap-1 rounded-full border border-teal-300/15 bg-ink-950/60 p-1">
+          {NAV.map(({ label, href }) => {
+            const active = href === currentPath
             return (
-              <li key={item}>
-                <button
-                  type="button"
+              <li key={label} className="flex-1 md:flex-none">
+                <a
+                  href={href}
                   aria-current={active ? 'page' : undefined}
-                  disabled={!active}
-                  title={active ? undefined : 'Coming in a later stage'}
                   className={
-                    'rounded-full px-5 py-1.5 text-sm font-medium transition-colors ' +
-                    (active ? 'bg-accent-strong text-ink-950' : 'text-teal-50/70 hover:text-white disabled:cursor-not-allowed')
+                    'block rounded-full px-5 py-1.5 text-center text-sm font-medium transition-colors ' +
+                    (active ? 'bg-accent-strong text-ink-950' : 'text-teal-50/70 hover:text-white')
                   }
                 >
-                  {item}
-                </button>
+                  {label}
+                </a>
               </li>
             )
           })}

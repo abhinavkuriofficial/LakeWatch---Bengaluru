@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy } from 'react'
+import { StrictMode, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import '@fontsource/space-grotesk/500.css'
@@ -11,12 +11,14 @@ import { AuthProvider } from './auth/AuthProvider'
 // The admin page is only downloaded when someone opens /admin.
 const AdminPage = lazy(() => import('./admin/AdminPage'))
 const DocsPage = lazy(() => import('./docs/DocsPage'))
+const LakesPage = lazy(() => import('./lakes/LakesPage'))
 const route = window.location.pathname.replace(/\/+$/, '')
+const PAGES: Record<string, ReactNode> = { '/admin': <AdminPage />, '/docs': <DocsPage />, '/lakes': <LakesPage /> }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AuthProvider>
-      <Suspense fallback={null}>{route === '/admin' ? <AdminPage /> : route === '/docs' ? <DocsPage /> : <App />}</Suspense>
+      <Suspense fallback={null}>{PAGES[route] ?? <App />}</Suspense>
     </AuthProvider>
   </StrictMode>,
 )

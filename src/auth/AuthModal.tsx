@@ -4,6 +4,9 @@ import { Modal, inputClass, primaryButton } from '../components/Modal'
 
 export type AuthMode = 'login' | 'signup'
 
+/** Google login only shows once it is switched on in Supabase (set VITE_ENABLE_GOOGLE_LOGIN=true). */
+const GOOGLE_ENABLED = import.meta.env.VITE_ENABLE_GOOGLE_LOGIN === 'true'
+
 interface Props {
   mode: AuthMode
   reason?: string
@@ -73,6 +76,8 @@ export function AuthModal({ mode, reason, onClose, onModeChange }: Props) {
     <Modal title={isSignup ? 'Create your account' : 'Welcome back'} onClose={onClose}>
       {reason && <p className="mb-4 rounded-xl bg-teal-400/10 px-3 py-2 text-sm text-teal-50">{reason}</p>}
 
+      {GOOGLE_ENABLED && (
+      <>
       <button
         type="button"
         onClick={google}
@@ -90,6 +95,8 @@ export function AuthModal({ mode, reason, onClose, onModeChange }: Props) {
       <div className="my-4 flex items-center gap-3 text-xs text-teal-50/50">
         <span className="h-px flex-1 bg-teal-100/15" /> or use email <span className="h-px flex-1 bg-teal-100/15" />
       </div>
+      </>
+      )}
 
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
