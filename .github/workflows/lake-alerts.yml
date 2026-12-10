@@ -1,0 +1,44 @@
+# Sends "Alert me" emails once a day, on GitHub's computers (nobody's laptop needs to be on).
+# It emails only people whose lake's safety status got worse since their last email.
+#
+# One-time setup (repo owner): GitHub repo > Settings > Secrets and variables > Actions >
+# "New repository secret", and add these four:
+#   SUPABASE_URL               https://<project>.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY  Supabase > Project Settings > API Keys > secret key
+#   SMTP_USER                  the Gmail address that sends alerts
+#   SMTP_PASSWORD              that Gmail's 16-letter App Password
+#
+# To try it by hand: Actions tab > "Lake alert emails" > Run workflow (tick "dry run" to only preview).
+name: Lake alert emails
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # every day at 09:00 India time
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: only list who would get an email"
+        type: boolean
+        default: true
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Send alerts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          PYTHONIOENCODING: utf-8
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SMTP_USER" ]; then
+            echo "Secrets are not set up yet (see the top of this file). Skipping."
+            exit 0
+          fi
+          python pipeline/send_alerts.py ${{ inputs.dry_run && '--dry-run' || '' }}
