@@ -6,6 +6,9 @@ import { loadLakes } from '../lib/lakesRepo'
 import { longTrend } from '../lib/condition'
 import { CONDITION_COLOUR, WATER_SWATCH } from '../lib/ui'
 import type { Condition, Lake } from '../types'
+import { SAFETY_COLOUR, SAFETY_HEADLINE, safetyLevel } from '../lib/safety'
+import { useLang } from '../lib/lang'
+import { LangSwitch } from '../components/panel/SafetyBanner'
 
 type Filter = 'All' | Condition
 type Sort = 'name' | 'area' | 'condition'
@@ -15,6 +18,8 @@ function LakeCard({ lake }: { lake: Lake }) {
   const c = CONDITION_COLOUR[lake.condition]
   const trend = longTrend(lake)
   const thumb = lake.crops?.['2025']
+  const lang = useLang()
+  const safety = safetyLevel(lake)
   return (
     <motion.li layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
       <a
@@ -44,6 +49,16 @@ function LakeCard({ lake }: { lake: Lake }) {
         <div className="p-4">
           <h2 className="font-display text-lg font-bold text-white">{lake.name}</h2>
           <p className="text-sm text-teal-50/65">{lake.locality}</p>
+          {safety !== 'safe' && (
+            <p
+              lang={lang}
+              className="mt-2 flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
+              style={{ color: SAFETY_COLOUR[safety], background: `${SAFETY_COLOUR[safety]}1f` }}
+            >
+              <span aria-hidden="true">⚠</span>
+              {SAFETY_HEADLINE[safety][lang]}
+            </p>
+          )}
           <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
             <div>
               <dt className="text-teal-50/55">Open water</dt>
@@ -78,6 +93,8 @@ export default function LakesPage() {
   const [filter, setFilter] = useState<Filter>('All')
   const [sort, setSort] = useState<Sort>('condition')
   const [query, setQuery] = useState('')
+  const [warningsOnly, setWarningsOnly] = useState(false)
+  const lang = useLang()
   const [auth, setAuth] = useState<AuthMode | null>(null)
 
   useEffect(() => {
@@ -91,6 +108,7 @@ export default function LakesPage() {
     const q = query.trim().toLowerCase()
     return lakes
       .filter((l) => filter === 'All' || l.condition === filter)
+      .filter((l) => !warningsOnly || safetyLevel(l) !== 'safe')
       .filter((l) => !q || l.name.toLowerCase().includes(q) || l.locality.toLowerCase().includes(q))
       .sort((a, b) =>
         sort === 'name'
@@ -99,7 +117,7 @@ export default function LakesPage() {
             ? b.area_ha_latest - a.area_ha_latest
             : RANK[a.condition] - RANK[b.condition] || a.name.localeCompare(b.name),
       )
-  }, [lakes, filter, sort, query])
+  }, [lakes, filter, sort, query, warningsOnly])
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { All: 0, Good: 0, Fair: 0, Poor: 0 }
@@ -108,6 +126,15 @@ export default function LakesPage() {
       c[l.condition]++
     }
     return c
+  }, [lakes])
+
+  const warnings = useMemo(() => {
+    const w = { caution: 0, danger: 0 }
+    for (const l of lakes ?? []) {
+      const s = safetyLevel(l)
+      if (s !== 'safe') w[s]++
+    }
+    return w
   }, [lakes])
 
   const dataDate = lakes?.[0]
@@ -127,7 +154,38 @@ export default function LakesPage() {
           </a>
         </p>
 
+        {lakes && warnings.caution + warnings.danger > 0 && (
+          <div
+            role="note"
+            lang={lang}
+            className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-50"
+          >
+            <span className="text-lg" aria-hidden="true">⚠</span>
+            <p className="min-w-0 flex-1">
+              {
+                {
+                  en: `${warnings.danger} lakes have a danger warning and ${warnings.caution} need caution. Check before you visit, fish or let pets near the water.`,
+                  hi: `${warnings.danger} झीलों पर खतरे की चेतावनी है और ${warnings.caution} पर सावधानी ज़रूरी है। जाने, मछली पकड़ने या पालतू जानवरों को पानी के पास ले जाने से पहले देख लें।`,
+                  kn: `${warnings.danger} ಕೆರೆಗಳಿಗೆ ಅಪಾಯದ ಎಚ್ಚರಿಕೆ ಇದೆ ಮತ್ತು ${warnings.caution} ಕೆರೆಗಳಲ್ಲಿ ಎಚ್ಚರಿಕೆ ಅಗತ್ಯ. ಭೇಟಿ, ಮೀನುಗಾರಿಕೆ ಅಥವಾ ಸಾಕುಪ್ರಾಣಿಗಳನ್ನು ನೀರಿನ ಬಳಿ ಕರೆದೊಯ್ಯುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ.`,
+                }[lang]
+              }
+            </p>
+            <LangSwitch />
+          </div>
+        )}
+
         <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={warningsOnly}
+            onClick={() => setWarningsOnly((w) => !w)}
+            className={
+              'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium ' +
+              (warningsOnly ? 'border-red-300 bg-red-400 text-ink-950' : 'border-red-300/30 bg-ink-900/70 text-red-100 hover:text-white')
+            }
+          >
+            <span aria-hidden="true">⚠</span> Warnings only <span className="opacity-70">{warnings.caution + warnings.danger}</span>
+          </button>
           <div role="group" aria-label="Filter by condition" className="flex gap-1 rounded-full border border-teal-300/15 bg-ink-900/70 p-1">
             {(['All', 'Good', 'Fair', 'Poor'] as Filter[]).map((f) => (
               <button

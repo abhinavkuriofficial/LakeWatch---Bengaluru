@@ -3,6 +3,7 @@ import maplibregl, { type Map as MlMap, type StyleSpecification } from 'maplibre
 import type { Lake } from '../types'
 import { CITY_CENTRE, MAX_BOUNDS, cityBoundary, isInsideBengaluru, lakeShapes } from '../data/geo'
 import { CONDITION_COLOUR, prefersReducedMotion } from '../lib/ui'
+import { SAFETY_LABEL, safetyLevel } from '../lib/safety'
 import { MapControls } from './MapControls'
 
 interface Props {
@@ -344,8 +345,11 @@ export function MapView({
         markers.current.get(lake.id)?.setLngLat(lake.centroid)
       }
       el.style.color = colour
-      el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}`)
-      el.innerHTML = `${pinSvg(colour)}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
+      const safety = safetyLevel(lake)
+      el.setAttribute('aria-label', `${lake.name}, ${lake.locality}. Condition: ${lake.condition}. Safety: ${SAFETY_LABEL[safety].en}`)
+      // Caution / danger lakes get a small "!" badge so warnings stand out on the map.
+      const warn = safety === 'safe' ? '' : `<span class="pin-warn pin-warn--${safety}" aria-hidden="true">!</span>`
+      el.innerHTML = `${pinSvg(colour)}${warn}<span class="pin-pulse"></span><span class="pin-chip">${lake.name}</span>`
     }
     const source = map.getSource('lakes') as maplibregl.GeoJSONSource | undefined
     source?.setData(lakeShapes(lakes))
