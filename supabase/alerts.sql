@@ -41,3 +41,6 @@ revoke all on public.lake_alert_signups from anon, authenticated;
 grant insert (lake_id, email, lang, status_at_signup) on public.lake_alert_signups to anon, authenticated;
 -- Admins (checked by RLS above) can read and manage the list.
 grant select, update, delete on public.lake_alert_signups to authenticated;
+-- The daily email job (pipeline/send_alerts.py) logs in with the secret service_role key.
+-- New Supabase projects don't open tables to it automatically, so allow it here.
+grant select, insert, update, delete on public.lake_alert_signups to service_role;
