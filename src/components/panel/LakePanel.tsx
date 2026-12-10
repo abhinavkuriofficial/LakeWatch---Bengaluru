@@ -11,6 +11,7 @@ import { WeatherStrip } from './WeatherStrip'
 import { WaterAreaCard } from './WaterAreaCard'
 import { ConditionCard, WaterQualityCard } from './QualityCards'
 import { BeforeAfter } from './BeforeAfter'
+import { SafetyBanner } from './SafetyBanner'
 
 interface Props {
   lake: Lake
@@ -114,6 +115,9 @@ export function LakePanel({ lake, isMobile, onClose, onReport }: Props) {
       </header>
 
       <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4">
+        {/* Public safety status and alerts, first thing people see */}
+        <SafetyBanner key={lake.id} lake={lake} />
+
         {lake.is_sample && (
           <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs leading-snug text-amber-100">
             <strong>Sample data.</strong> Water area, quality and condition are placeholders until the satellite

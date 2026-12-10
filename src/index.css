@@ -90,6 +90,37 @@ body {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+.lake-pin .pin-warn {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #06120f;
+  color: #06120f;
+  font: 800 11px/1 var(--font-sans);
+  pointer-events: none;
+}
+.lake-pin .pin-warn--caution {
+  background: #fbbf24;
+}
+.lake-pin .pin-warn--danger {
+  background: #f87171;
+  animation: pin-warn-blink 1.8s ease-in-out infinite;
+}
+@keyframes pin-warn-blink {
+  50% {
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lake-pin .pin-warn--danger {
+    animation: none;
+  }
+}
 .lake-pin .pin-pulse {
   position: absolute;
   left: 50%;
