@@ -115,7 +115,7 @@ export function ReportModal({ lake, onClose }: Props) {
           {busy ? 'Sending…' : 'Send report'}
         </button>
         <p className="text-center text-[11px] text-teal-50/50">
-          Reports are checked by a moderator before anyone else can see them.
+          Reports are checked by a moderator before anyone else can see them. To stop misuse, your account email, IP address and device are saved with the report (only admins can see them).
         </p>
       </form>
     </Modal>
