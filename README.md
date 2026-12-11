@@ -83,3 +83,8 @@ the browser's localStorage. Nothing is sent to Supabase. Code: `src/reports/`.
 **Real version (next step):** log in with Supabase Auth, save each report in a `reports` table with `user_id = auth.uid()`,
 put photos in a private Storage bucket under `<user_id>/...`, and use row-level security so people can only insert/delete their
 own rows while admins moderate. (The existing `ReportModal` + `ModerationQueue` already follow this pattern.)
+
+## Who sent a report (admin only)
+
+Every photo report now records the sender's account (email), IP address and device. Admins see this on `/admin` in the moderation queue. The IP and device are filled in by the database itself when the report is saved, so a visitor can't fake them. Ordinary visitors can't read these columns.
+One-time setup: run `supabase/report-senders.sql` in Supabase > SQL Editor.

@@ -15,11 +15,29 @@ interface ReportRow {
   lakes: { name: string } | null
 }
 
+interface Sender {
+  report_id: string
+  email: string | null
+  display_name: string | null
+  sender_ip: string | null
+  sender_device: string | null
+}
+
+/** "Chrome on Android" from a browser user-agent string. */
+function shortDevice(ua: string | null): string {
+  if (!ua) return 'unknown device'
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system'
+  return `${browser} on ${os}`
+}
+
 export function ModerationQueue() {
   const { user } = useAuth()
   const [filter, setFilter] = useState<Status>('pending')
   const [rows, setRows] = useState<ReportRow[] | null>(null)
   const [urls, setUrls] = useState<Record<string, string>>({})
+  const [senders, setSenders] = useState<Record<string, Sender>>({})
+  const [sendersMissing, setSendersMissing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -37,6 +55,12 @@ export function ModerationQueue() {
     const list = (data ?? []) as unknown as ReportRow[]
     setRows(list)
     setUrls(await signedUrls(list.map((r) => r.photo_path).filter((p): p is string => !!p)))
+    // Who sent each report (admin-only database function, see supabase/report-senders.sql).
+    if (list.length) {
+      const res = await supabase.rpc('admin_report_senders', { report_ids: list.map((r) => r.id) })
+      if (res.error) setSendersMissing(true)
+      else setSenders(Object.fromEntries(((res.data ?? []) as Sender[]).map((x) => [x.report_id, x])))
+    }
   }, [filter])
 
   useEffect(() => {
@@ -77,6 +101,11 @@ export function ModerationQueue() {
         </button>
       </div>
 
+      {sendersMissing && (
+        <p className="mb-4 rounded-xl bg-amber-400/15 px-3 py-2 text-sm text-amber-100">
+          Sender email/IP not available yet: run supabase/report-senders.sql once in the Supabase SQL Editor.
+        </p>
+      )}
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-500/15 px-3 py-2 text-sm text-red-100">{error}</p>}
 
       {rows === null ? (
@@ -106,6 +135,32 @@ export function ModerationQueue() {
                   </time>
                 </div>
                 <p className="mt-1 text-sm text-teal-50/80">{r.note || <em className="text-teal-50/50">No note</em>}</p>
+                {senders[r.id] && (
+                  <dl className="mt-3 space-y-0.5 rounded-xl bg-ink-950/60 px-3 py-2 text-xs text-teal-50/75">
+                    <div>
+                      <dt className="inline text-teal-50/50">Sent by: </dt>
+                      <dd className="inline font-semibold text-white">
+                        {senders[r.id].display_name ?? 'unknown'}
+                        {senders[r.id].email && (
+                          <>
+                            {' · '}
+                            <a className="text-accent underline" href={`mailto:${senders[r.id].email}`}>
+                              {senders[r.id].email}
+                            </a>
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-teal-50/50">IP: </dt>
+                      <dd className="inline font-mono">{senders[r.id].sender_ip ?? 'not recorded (sent before tracking began)'}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline text-teal-50/50">Device: </dt>
+                      <dd className="inline">{shortDevice(senders[r.id].sender_device)}</dd>
+                    </div>
+                  </dl>
+                )}
                 {filter === 'pending' && (
                   <div className="mt-4 flex gap-2">
                     <button
