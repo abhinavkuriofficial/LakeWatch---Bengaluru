@@ -26,6 +26,89 @@ const lakeName = (id: string) => LAKES.find((l) => l.id === id)?.name ?? id
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+const ADMIN_KEY = 'lakewatch-demo-admin'
+
+function AdminView({ reports, onDelete, onExit }: { reports: DemoReport[]; onDelete: (id: string) => void; onExit: () => void }) {
+  const counts = new Map<string, { u: DemoUser; n: number }>()
+  for (const r of reports) {
+    const e = counts.get(r.uploadedBy.id) ?? { u: r.uploadedBy, n: 0 }
+    e.n++
+    counts.set(r.uploadedBy.id, e)
+  }
+  const people = [...counts.values()].sort((a, b) => b.n - a.n)
+  return (
+    <main className="mx-3 mt-4 space-y-4 sm:mx-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+        <span>
+          <strong>Admin view (demo).</strong> Only admins see uploader email accounts. In the real app this is locked by Supabase RLS: only
+          users with role = admin in the profiles table can read reporters' emails.
+        </span>
+        <button onClick={onExit} className="ml-auto rounded-full border border-amber-300/50 px-3 py-1 text-xs font-semibold">
+          Exit admin
+        </button>
+      </div>
+      <section className="glass rounded-2xl p-4">
+        <h2 className="mb-2 text-sm font-semibold text-white">Uploaders ({people.length})</h2>
+        <ul className="grid gap-1 text-sm text-teal-50/80 sm:grid-cols-2">
+          {people.map(({ u, n }) => (
+            <li key={u.id} className="flex justify-between gap-2 rounded-lg bg-ink-950/50 px-3 py-1.5">
+              <span className="truncate">
+                {u.name} · <a className="text-accent underline" href={`mailto:${u.email}`}>{u.email}</a>
+              </span>
+              <span className="font-semibold text-white">{n} {n === 1 ? 'report' : 'reports'}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="glass overflow-x-auto rounded-2xl p-4">
+        <h2 className="mb-3 font-display text-lg font-bold text-white">All reports ({reports.length})</h2>
+        <table className="w-full min-w-[760px] text-left text-sm">
+          <thead className="text-xs text-teal-50/55">
+            <tr>
+              <th className="p-2">Photo</th>
+              <th className="p-2">Uploaded by (email)</th>
+              <th className="p-2">Lake</th>
+              <th className="p-2">Problem</th>
+              <th className="p-2">Description</th>
+              <th className="p-2">Time</th>
+              <th className="p-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id} className="border-t border-teal-300/10 align-top text-teal-50/85">
+                <td className="p-2">
+                  <a href={r.photo} target="_blank" rel="noreferrer">
+                    <img src={r.photo} alt="" className="h-14 w-20 rounded-lg object-cover" />
+                  </a>
+                </td>
+                <td className="p-2">
+                  <div className="font-semibold text-white">{r.uploadedBy.name}</div>
+                  <a className="text-accent underline" href={`mailto:${r.uploadedBy.email}`}>{r.uploadedBy.email}</a>
+                  <div className="text-[11px] text-teal-50/45">user id {r.uploadedBy.id}</div>
+                </td>
+                <td className="p-2">{lakeName(r.lakeId)}</td>
+                <td className="p-2" style={{ color: CATEGORY_COLOUR[r.category] }}>
+                  {categoryIcon(r.category)} {r.category}
+                </td>
+                <td className="max-w-[260px] p-2">{r.description}</td>
+                <td className="p-2 whitespace-nowrap">{when(r.createdAt)}</td>
+                <td className="p-2">
+                  {!r.isSeed && (
+                    <button onClick={() => onDelete(r.id)} className="text-xs text-red-300 underline">
+                      Remove
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </main>
+  )
+}
+
 const field = 'w-full rounded-xl border border-teal-300/20 bg-ink-950/70 px-3 py-2 text-sm text-white placeholder:text-teal-50/40 focus:border-accent'
 
 function DemoBanner() {
@@ -202,9 +285,9 @@ function ReportCard({ r, mine, onDelete, highlight }: { r: DemoReport; mine: boo
         </div>
         <p className="text-sm text-teal-50/80">{r.description}</p>
         <p className="border-t border-teal-300/10 pt-1.5 text-xs text-teal-50/65">
-          Uploaded by <strong className="text-white">{r.uploadedBy.name}</strong> &lt;{r.uploadedBy.email}&gt;
+          Uploaded by <strong className="text-white">{r.uploadedBy.name}</strong>
           <br />
-          {when(r.createdAt)} · user id <code>{r.uploadedBy.id}</code>
+          {when(r.createdAt)}
         </p>
         {mine && (
           <button onClick={onDelete} className="text-xs text-red-300 underline">
@@ -223,6 +306,22 @@ export default function ReportsPage() {
   const [mine, setMine] = useState<DemoReport[]>(loadMyReports)
   const [filter, setFilter] = useState<'All' | ReportCategory>('All')
   const [focusId, setFocusId] = useState<string | null>(null)
+  const [admin, setAdmin] = useState(() => {
+    try {
+      return localStorage.getItem(ADMIN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const setAdminMode = (on: boolean) => {
+    try {
+      if (on) localStorage.setItem(ADMIN_KEY, '1')
+      else localStorage.removeItem(ADMIN_KEY)
+    } catch {
+      /* ignore */
+    }
+    setAdmin(on)
+  }
 
   // A real logged-in account (Supabase) wins; otherwise use the demo login.
   const user: DemoUser | null = realUser
@@ -244,21 +343,17 @@ export default function ReportsPage() {
     [],
   )
 
-  // "Who uploaded what": count per person, to show tracking.
-  const leaderboard = useMemo(() => {
-    const m = new Map<string, { u: DemoUser; n: number }>()
-    for (const r of [...mine, ...SEED_REPORTS]) {
-      const e = m.get(r.uploadedBy.id) ?? { u: r.uploadedBy, n: 0 }
-      e.n++
-      m.set(r.uploadedBy.id, e)
-    }
-    return [...m.values()].sort((a, b) => b.n - a.n)
-  }, [mine])
-
   return (
     <div className="min-h-full bg-ink-950 pb-10">
       <TopBar onAuth={setAuth} />
       <DemoBanner />
+      {admin ? (
+        <AdminView
+          reports={[...mine, ...SEED_REPORTS].sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
+          onDelete={(id) => setMine((m) => m.filter((x) => x.id !== id))}
+          onExit={() => setAdminMode(false)}
+        />
+      ) : (
       <main className="mx-3 mt-4 grid gap-4 sm:mx-4 lg:grid-cols-[340px_1fr]">
         <aside className="space-y-4">
           <section className="glass rounded-2xl p-4">
@@ -287,18 +382,12 @@ export default function ReportsPage() {
               />
             )}
           </section>
-          <section className="glass rounded-2xl p-4">
-            <h2 className="mb-2 text-sm font-semibold text-white">Who uploaded what</h2>
-            <ul className="space-y-1 text-xs text-teal-50/75">
-              {leaderboard.map(({ u, n }) => (
-                <li key={u.id} className="flex justify-between gap-2">
-                  <span className="truncate">
-                    {u.name} <span className="text-teal-50/45">({u.email})</span>
-                  </span>
-                  <span className="font-semibold text-white">{n}</span>
-                </li>
-              ))}
-            </ul>
+          <section className="glass rounded-2xl p-4 text-sm text-teal-50/75">
+            <h2 className="mb-1 font-semibold text-white">Admin</h2>
+            <p className="mb-3 text-xs">See every report with the uploader&apos;s email account. (Demo: one click, no password.)</p>
+            <button onClick={() => setAdminMode(true)} className="w-full rounded-full border border-amber-300/50 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-400/10">
+              Open Admin view (demo)
+            </button>
           </section>
         </aside>
 
@@ -330,6 +419,7 @@ export default function ReportsPage() {
           </ul>
         </section>
       </main>
+      )}
 
       <AnimatePresence>
         {auth && <AuthModal key="auth" mode={auth} onModeChange={setAuth} onClose={() => setAuth(null)} />}

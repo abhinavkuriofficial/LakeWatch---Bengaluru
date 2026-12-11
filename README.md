@@ -77,9 +77,9 @@ src/
 
 Open `/reports` (menu: **Reports**). This is a **demo with fake data**: 8 sample reports with placeholder pictures and made-up users.
 Anyone can "log in" with any name/email, upload a photo with lake, category (Garbage / Foam / Encroachment) and description, and
-every report shows **"Uploaded by name &lt;email&gt;, date, user id"** plus a "Who uploaded what" count. New uploads are stored only in
+the public list shows only "Uploaded by name, date". An **Admin view (demo)** button opens a table of every report with the uploader's **email account**, name, lake, problem, photo and time, plus a per-person count. New uploads are stored only in
 the browser's localStorage. Nothing is sent to Supabase. Code: `src/reports/`.
 
 **Real version (next step):** log in with Supabase Auth, save each report in a `reports` table with `user_id = auth.uid()`,
 put photos in a private Storage bucket under `<user_id>/...`, and use row-level security so people can only insert/delete their
-own rows while admins moderate. (The existing `ReportModal` + `ModerationQueue` already follow this pattern.)
+own rows while admins moderate. Only users with the admin role may read reporters' emails (RLS + admin role). (The existing `ReportModal` + `ModerationQueue` already follow this pattern.)
