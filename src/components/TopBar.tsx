@@ -5,7 +5,6 @@ import type { AuthMode } from '../auth/AuthModal'
 const NAV = [
   { label: 'Map', href: '/' },
   { label: 'Lakes', href: '/lakes' },
-  { label: 'Reports', href: '/reports' },
   { label: 'About', href: '/docs' },
 ] as const
 

@@ -14,9 +14,8 @@ const AdminPage = lazy(() => import('./admin/AdminPage'))
 const DocsPage = lazy(() => import('./docs/DocsPage'))
 const LakesPage = lazy(() => import('./lakes/LakesPage'))
 const UnsubscribePage = lazy(() => import('./alerts/UnsubscribePage'))
-const ReportsPage = lazy(() => import('./reports/ReportsPage'))
 const route = window.location.pathname.replace(/\/+$/, '')
-const PAGES: Record<string, ReactNode> = { '/admin': <AdminPage />, '/docs': <DocsPage />, '/lakes': <LakesPage />, '/reports': <ReportsPage />, '/unsubscribe': <UnsubscribePage /> }
+const PAGES: Record<string, ReactNode> = { '/admin': <AdminPage />, '/docs': <DocsPage />, '/lakes': <LakesPage />, '/unsubscribe': <UnsubscribePage /> }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

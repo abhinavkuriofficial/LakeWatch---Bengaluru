@@ -4,7 +4,6 @@
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/docs", "destination": "/index.html" },
     { "source": "/lakes", "destination": "/index.html" },
-    { "source": "/reports", "destination": "/index.html" },
     { "source": "/unsubscribe", "destination": "/index.html" }
   ]
 }

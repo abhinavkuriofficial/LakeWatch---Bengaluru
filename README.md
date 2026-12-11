@@ -73,17 +73,6 @@ src/
 - Photos: Wikimedia Commons (author and licence shown on every photo)
 
 
-## Citizen photo reports (demo)
-
-Open `/reports` (menu: **Reports**). This is a **demo with fake data**: 8 sample reports with placeholder pictures and made-up users.
-Anyone can "log in" with any name/email, upload a photo with lake, category (Garbage / Foam / Encroachment) and description, and
-every report shows **"Uploaded by name &lt;email&gt;, date, user id"** plus a "Who uploaded what" count. New uploads are stored only in
-the browser's localStorage. Nothing is sent to Supabase. Code: `src/reports/`.
-
-**Real version (next step):** log in with Supabase Auth, save each report in a `reports` table with `user_id = auth.uid()`,
-put photos in a private Storage bucket under `<user_id>/...`, and use row-level security so people can only insert/delete their
-own rows while admins moderate. (The existing `ReportModal` + `ModerationQueue` already follow this pattern.)
-
 ## Who sent a report (admin only)
 
 Every photo report now records the sender's account (email), IP address and device. Admins see this on `/admin` in the moderation queue. The IP and device are filled in by the database itself when the report is saved, so a visitor can't fake them. Ordinary visitors can't read these columns.
