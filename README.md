@@ -87,4 +87,6 @@ own rows while admins moderate. (The existing `ReportModal` + `ModerationQueue` 
 ## Who sent a report (admin only)
 
 Every photo report now records the sender's account (email), IP address and device. Admins see this on `/admin` in the moderation queue. The IP and device are filled in by the database itself when the report is saved, so a visitor can't fake them. Ordinary visitors can't read these columns.
+The **Audit log** tab on `/admin` lists who did what and when (report sent, approved, rejected, deleted, sender details viewed), with IP and device. Nobody can edit it.
+
 One-time setup: run `supabase/report-senders.sql` in Supabase > SQL Editor.

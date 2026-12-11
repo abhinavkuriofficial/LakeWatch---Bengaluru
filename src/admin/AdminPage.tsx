@@ -6,11 +6,13 @@ import { AuthModal, type AuthMode } from '../auth/AuthModal'
 import { ModerationQueue } from './ModerationQueue'
 import { LakeEditor } from './LakeEditor'
 import { SatelliteRefresh } from './SatelliteRefresh'
+import { AuditLog } from './AuditLog'
 
 const TABS = [
   { id: 'moderation', label: 'Moderation queue' },
   { id: 'lakes', label: 'Lakes' },
   { id: 'satellite', label: 'Satellite data' },
+  { id: 'audit', label: 'Audit log' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -119,6 +121,7 @@ export default function AdminPage() {
         {tab === 'moderation' && <ModerationQueue />}
         {tab === 'lakes' && <LakeEditor />}
         {tab === 'satellite' && <SatelliteRefresh />}
+        {tab === 'audit' && <AuditLog />}
       </div>
     </Shell>
   )
