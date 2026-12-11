@@ -11,6 +11,8 @@ import {
   CATEGORY_COLOUR,
   SEED_REPORTS,
   categoryIcon,
+  deviceLabel,
+  lookupIp,
   lakeCentre,
   loadDemoUser,
   loadMyReports,
@@ -40,8 +42,9 @@ function AdminView({ reports, onDelete, onExit }: { reports: DemoReport[]; onDel
     <main className="mx-3 mt-4 space-y-4 sm:mx-4">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300/40 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
         <span>
-          <strong>Admin view (demo).</strong> Only admins see uploader email accounts. In the real app this is locked by Supabase RLS: only
-          users with role = admin in the profiles table can read reporters' emails.
+          <strong>Admin view (demo).</strong> Every upload is saved with the uploader&apos;s email, user id, IP address and device. Only
+          admins see this. In the real app the IP is read on the server when the photo arrives, and Supabase RLS lets only role = admin
+          read it. Sample IPs (203.0.113.x) are fake.
         </span>
         <button onClick={onExit} className="ml-auto rounded-full border border-amber-300/50 px-3 py-1 text-xs font-semibold">
           Exit admin
@@ -62,11 +65,12 @@ function AdminView({ reports, onDelete, onExit }: { reports: DemoReport[]; onDel
       </section>
       <section className="glass overflow-x-auto rounded-2xl p-4">
         <h2 className="mb-3 font-display text-lg font-bold text-white">All reports ({reports.length})</h2>
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="text-xs text-teal-50/55">
             <tr>
               <th className="p-2">Photo</th>
               <th className="p-2">Uploaded by (email)</th>
+              <th className="p-2">IP / device</th>
               <th className="p-2">Lake</th>
               <th className="p-2">Problem</th>
               <th className="p-2">Description</th>
@@ -86,6 +90,10 @@ function AdminView({ reports, onDelete, onExit }: { reports: DemoReport[]; onDel
                   <div className="font-semibold text-white">{r.uploadedBy.name}</div>
                   <a className="text-accent underline" href={`mailto:${r.uploadedBy.email}`}>{r.uploadedBy.email}</a>
                   <div className="text-[11px] text-teal-50/45">user id {r.uploadedBy.id}</div>
+                </td>
+                <td className="p-2 text-xs whitespace-nowrap">
+                  <div className="font-mono text-white">{r.ip ?? 'n/a'}</div>
+                  <div className="text-teal-50/55">{r.device ?? ''}</div>
                 </td>
                 <td className="p-2">{lakeName(r.lakeId)}</td>
                 <td className="p-2" style={{ color: CATEGORY_COLOUR[r.category] }}>
@@ -156,7 +164,7 @@ function UploadForm({ user, onAdd }: { user: DemoUser; onAdd: (r: DemoReport) =>
     setBusy(true)
     setError(null)
     try {
-      const photo = await photoToDataUrl(file)
+      const [photo, ip] = await Promise.all([photoToDataUrl(file), lookupIp()])
       const c = lakeCentre(lakeId)
       onAdd({
         id: 'my-' + Date.now(),
@@ -167,6 +175,8 @@ function UploadForm({ user, onAdd }: { user: DemoUser; onAdd: (r: DemoReport) =>
         position: [c[0] + (Math.random() - 0.5) * 0.004, c[1] + (Math.random() - 0.5) * 0.004],
         uploadedBy: user,
         createdAt: new Date().toISOString(),
+        ip,
+        device: deviceLabel(),
       })
       setDescription('')
       setFile(null)
@@ -222,7 +232,7 @@ function UploadForm({ user, onAdd }: { user: DemoUser; onAdd: (r: DemoReport) =>
         {busy ? 'Uploading…' : 'Upload report'}
       </button>
       <p className="text-[11px] text-teal-50/50">
-        Will be saved as uploaded by <strong>{user.name}</strong> ({user.email}), user id <code>{user.id}</code>.
+        Will be saved as uploaded by <strong>{user.name}</strong> ({user.email}), with your IP address and device, so admins can see who sent it.
       </p>
     </form>
   )
@@ -233,14 +243,22 @@ function ReportsMap({ reports, focusId, onPick }: { reports: DemoReport[]; focus
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markers = useRef<maplibregl.Marker[]>([])
 
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
-    const map = new maplibregl.Map({
-      container: box.current!,
-      style: 'https://tiles.openfreemap.org/styles/dark',
-      center: [77.63, 12.97],
-      zoom: 10.6,
-      attributionControl: { compact: true },
-    })
+    let map: maplibregl.Map
+    try {
+      map = new maplibregl.Map({
+        container: box.current!,
+        style: 'https://tiles.openfreemap.org/styles/dark',
+        center: [77.63, 12.97],
+        zoom: 10.6,
+        attributionControl: { compact: true },
+      })
+    } catch {
+      // No WebGL on this device: show the list only.
+      setFailed(true)
+      return
+    }
     mapRef.current = map
     return () => map.remove()
   }, [])
@@ -268,7 +286,11 @@ function ReportsMap({ reports, focusId, onPick }: { reports: DemoReport[]; focus
     if (r && mapRef.current) mapRef.current.flyTo({ center: r.position, zoom: 13.5 })
   }, [focusId, reports])
 
-  return <div ref={box} className="h-[320px] w-full overflow-hidden rounded-2xl bg-ink-900 lg:h-[420px]" />
+  return (
+    <div ref={box} className="relative h-[320px] w-full overflow-hidden rounded-2xl bg-ink-900 lg:h-[420px]">
+      {failed && <p className="absolute inset-0 grid place-items-center text-sm text-teal-50/60">Map can&apos;t load on this device. Reports are listed below.</p>}
+    </div>
+  )
 }
 
 function ReportCard({ r, mine, onDelete, highlight }: { r: DemoReport; mine: boolean; onDelete: () => void; highlight: boolean }) {

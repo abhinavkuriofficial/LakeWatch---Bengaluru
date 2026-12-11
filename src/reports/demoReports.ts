@@ -30,6 +30,10 @@ export interface DemoReport {
   position: [number, number]
   uploadedBy: DemoUser
   createdAt: string
+  /** IP address the upload came from (real app: read on the server from the request) */
+  ip?: string
+  /** Browser and system, e.g. "Chrome on Android" */
+  device?: string
   isSeed?: boolean
 }
 
@@ -78,6 +82,8 @@ export const SEED_REPORTS: DemoReport[] = SEED_RAW.map(([lakeId, category, descr
   position: jitter(centre(lakeId), i),
   uploadedBy: FAKE_USERS[u],
   createdAt: daysAgo(d, i * 2),
+  ip: `203.0.113.${17 + i * 23}`,
+  device: ['Chrome on Android', 'Safari on iPhone', 'Chrome on Windows', 'Firefox on Android'][i % 4],
   isSeed: true,
 }))
 
@@ -126,4 +132,26 @@ export async function photoToDataUrl(file: File, maxSide = 800): Promise<string>
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.7)
+}
+
+/** "Chrome on Android" style label from the browser's user agent. */
+export function deviceLabel(ua = navigator.userAgent): string {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system'
+  return `${browser} on ${os}`
+}
+
+/** Public IP of this visitor. Demo: asks a free lookup service; if that is blocked, a sample IP marked as such. */
+export async function lookupIp(): Promise<string> {
+  try {
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), 3000)
+    const res = await fetch('https://api.ipify.org?format=json', { signal: ctrl.signal })
+    clearTimeout(t)
+    const j = (await res.json()) as { ip?: string }
+    if (j.ip) return j.ip
+  } catch {
+    /* blocked or offline */
+  }
+  return `203.0.113.${Math.floor(Math.random() * 250) + 2} (sample)`
 }
