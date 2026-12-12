@@ -1,14 +1,3 @@
-# Sends "Alert me" emails once a day, on GitHub's computers (nobody's laptop needs to be on).
-# It emails only people whose lake's safety status got worse since their last email.
-#
-# One-time setup (repo owner): GitHub repo > Settings > Secrets and variables > Actions >
-# "New repository secret", and add these four:
-#   SUPABASE_URL               https://<project>.supabase.co
-#   SUPABASE_SERVICE_ROLE_KEY  Supabase > Project Settings > API Keys > secret key
-#   SMTP_USER                  the Gmail address that sends alerts
-#   SMTP_PASSWORD              that Gmail's 16-letter App Password
-#
-# To try it by hand: Actions tab > "Lake alert emails" > Run workflow (tick "dry run" to only preview).
 name: Lake alert emails
 
 on:
